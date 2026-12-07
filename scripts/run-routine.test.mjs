@@ -13,6 +13,7 @@ after(() => rmSync(scratch, { force: true, recursive: true }));
 const fakeHost = `#!/bin/sh
 {
   printf 'cwd=%s\\n' "$(pwd -P)"
+  printf 'host=%s\\n' "$VISTACK_HOST"
   for argument in "$@"; do printf 'arg=%s\\n' "$argument"; done
 } >"$FAKE_RECORD"
 [ -z "\${FAKE_IGNORE_TERM:-}" ] || trap '' TERM
@@ -68,6 +69,7 @@ const recorded = (path) => {
   return {
     args: lines.filter((line) => line.startsWith("arg=")).map((line) => line.slice(4)),
     cwd: lines.find((line) => line.startsWith("cwd="))?.slice(4),
+    host: lines.find((line) => line.startsWith("host="))?.slice(5),
   };
 };
 
@@ -229,7 +231,7 @@ describe("run-routine.sh claude invocation", () => {
 describe("run-routine.sh codex invocation", () => {
   test("passes the exact codex argv", () => {
     const box = sandbox();
-    const result = box.run(["crash-hunt", box.repo, "codex"]);
+    const result = box.run(["crash-hunt", box.repo, "codex"], { VISTACK_HOST: "claude" });
     assert.equal(result.status, 0);
     assert.deepEqual(recorded(box.record).args, [
       "exec",
@@ -240,6 +242,7 @@ describe("run-routine.sh codex invocation", () => {
       `$vistack:crash-hunt ${expectedInstruction["crash-hunt"]}`,
     ]);
     assert.equal(recorded(box.record).cwd, realpathSync(box.repo));
+    assert.equal(recorded(box.record).host, "codex");
   });
 });
 

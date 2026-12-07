@@ -56,6 +56,9 @@ The fields are additive to the existing schema, so pickup reads older runs, and 
 preserves every key it does not know. `glossary` is optional and additive; its values
 are in `skills/understanding-with-docs/references/glossary-check.md`.
 
+`request_enhanced` is present only when the request was rewritten. Pickup can use
+`request` alone.
+
 ## Slice fields
 
 `phase` is one of `planned`, `dispatched`, `implementing`, `pr-open`, `qa`, `audit`,

@@ -10,6 +10,12 @@ A request read by a subagent or the advisor has no context but its words. This p
 those words accurate and easy to read before anyone acts on them. It changes wording and
 structure only, never what is asked.
 
+## When to load it
+
+Use the pass when a request, brief, or dossier needs restructuring for an independent
+reader. A complete brief already has a goal, scope, checks, and evidence pointers. Send
+it directly. Keep the original request in run state even when the pass is skipped.
+
 ## Where it runs
 
 | Caller | Input | The enhanced text goes to |

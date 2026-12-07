@@ -188,7 +188,7 @@ reaches GitHub only through `--body-file`, never as a shell argument.
 | Host | Loop | Lanes | Posting |
 |---|---|---|---|
 | Claude Code | `/loop 30m` from `on`; the deck re-arms it at session start and before the 7-day expiry | `pr-reviewer` and `mention-responder`, in parallel | the pass runs the scripts |
-| Codex | none; `on` switches the state on and reports that no loop runs, and `pass` runs in the thread on request | one `codex exec --ephemeral --sandbox read-only` lane per brief, as review-pr's Hosts table describes | in the thread, after every lane has exited |
+| Codex | none; `on` switches the state on and reports that no loop runs, and `pass` runs in the thread on request | one independent read-only lane per brief, as review-pr's Hosts table describes | in the thread, after every lane has exited |
 | OpenCode | none; `pass` runs on request | the thread works through each brief in turn | in the thread |
 
 On Codex, save the thread as `<rdir>/thread.json` before a lane starts, because a read-only

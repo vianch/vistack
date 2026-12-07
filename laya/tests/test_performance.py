@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from laya.engine import DecisionEngine
 from laya.history import HistoryStore
@@ -19,6 +20,18 @@ SPLIT_FORK = {"decision_type": "tier-selection", "task": {"request": "Update the
 
 
 class HistoryIndexTests(unittest.TestCase):
+    def test_generated_decision_skips_index_but_retry_still_deduplicates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.jsonl"
+            original = DecisionEngine(backend="deterministic", history_path=str(path))
+            original.decide(SPLIT_FORK, request_id="stable")
+            fresh = DecisionEngine(backend="deterministic", history_path=str(path))
+            with patch.object(HistoryStore, "_index_new_lines", side_effect=AssertionError("history scan")):
+                generated = fresh.decide(SPLIT_FORK)
+            fresh.decide(SPLIT_FORK, request_id="stable")
+            fresh.decide(SPLIT_FORK, request_id=generated.decision_id)
+            self.assertEqual([row["decision_id"] for row in fresh.history.records()], ["stable", generated.decision_id])
+
     def test_second_store_sees_ids_written_by_another_writer(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.jsonl"
@@ -122,6 +135,29 @@ class BackendLifecycleTests(unittest.TestCase):
         )
         output = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, check=True)
         self.assertEqual(output.stdout.strip(), "")
+
+
+class BriefOutputTests(unittest.TestCase):
+    def test_sharp_fork_keeps_gate_fields_and_full_history(self):
+        root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as directory:
+            history = Path(directory) / "history.jsonl"
+            command = [sys.executable, str(root / "scripts/vistack-decision.py"), "decision",
+                       "tier-selection", "--backend", "deterministic", "--history", str(history), "--brief"]
+            result = subprocess.run(command, input=json.dumps(SPLIT_FORK), text=True, capture_output=True, check=True)
+            self.assertEqual(json.loads(result.stdout)["fork"], "split")
+            self.assertIn("alternatives", json.loads(result.stdout))
+
+            context = {"task": {"request": "Fix the broken login button"}}
+            command[3] = "playbook-selection"
+            result = subprocess.run(command, input=json.dumps(context), text=True, capture_output=True, check=True)
+            reply = json.loads(result.stdout)
+            self.assertEqual(reply["fork"], "sharp")
+            recorded = json.loads(history.read_text().splitlines()[-1])["decision"]
+            self.assertIn("alternatives", recorded)
+            self.assertNotIn("alternatives", reply)
+            for key in ("action", "authority", "decision_id", "outputs", "required_evidence", "risks"):
+                self.assertEqual(reply[key], recorded[key])
 
 
 if __name__ == "__main__":

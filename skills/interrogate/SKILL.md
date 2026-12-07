@@ -13,7 +13,7 @@ verdict. The deliverable is the verdict; nothing is applied automatically.
 | Host | Reviewer | How |
 |---|---|---|
 | Claude Code | the `reviewer` agent (opus) | dispatch all reviewers in one message, in parallel |
-| Codex | Luna, the model in `~/.codex/config.toml` (`gpt-6-luna`) | one `codex exec --ephemeral --sandbox read-only -m <model>` process per reviewer, in parallel |
+| Codex | the configured model | one independent read-only lane per reviewer, in parallel |
 | OpenCode | the configured model | one reviewer at a time in the thread; record `independence: reduced` |
 
 Codex lanes follow the host adapter's lane rule in `skills/vistack/SKILL.md`. There is no

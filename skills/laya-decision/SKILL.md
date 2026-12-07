@@ -25,7 +25,7 @@ The main session makes one call at each boundary below, with its working directo
 consuming repository:
 
 ```
-echo '<context>' | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vistack-decision.py" decision <type> --backend auto
+echo '<context>' | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vistack-decision.py" decision <type> --backend auto --brief
 ```
 
 Every context carries `"metadata": {"source": "main-session"}` and the keys in the Context
@@ -65,7 +65,9 @@ skipped never blocks the run: the existing authority decides and the run goes on
 path, as the Host adapter in `skills/vistack/SKILL.md` sets out.
 
 The hook is enabled by default. The engine takes the bounded `DecisionContext` on stdin and
-returns a typed `Decision`; read its `fork` every time. With no model configured, `auto`
+returns a typed `Decision`. Read its `fork` every time. The interactive `--brief` form
+omits diagnostics for sharp forks. Split output and recorded history keep the full decision.
+With no model configured, `auto`
 returns the deterministic policy.
 
 The CLI writes each decision, its backend, confidence, and fallback status to the decision

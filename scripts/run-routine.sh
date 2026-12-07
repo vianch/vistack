@@ -160,6 +160,7 @@ if ! command -v "$cli" >/dev/null 2>&1; then
   note "failed: $cli is not on PATH"
   exit 127
 fi
+export VISTACK_HOST="$host"
 
 run_host() {
   case "$host" in

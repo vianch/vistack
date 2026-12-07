@@ -43,10 +43,10 @@ Read the index in full before matching, and add this literal first task-list ite
 
 Read the leaf skill for every principle that changes a decision.
 
-On the match path (first request or `new task`), run `skills/prompt-enhancer/SKILL.md` on
-the request. If the `analyst` project shape is a React frontend
-(`skills/frontend-code-style/SKILL.md`, Project-shape detection), brief implementers with
-that skill.
+On the match path, keep the original request. Load `skills/prompt-enhancer/SKILL.md` only
+when the request needs restructuring to brief another reader. If the `analyst` project
+shape is a React frontend (`skills/frontend-code-style/SKILL.md`, Project-shape detection),
+brief implementers with that skill.
 
 ## Step 2. Match exactly one playbook
 
@@ -173,82 +173,17 @@ requesting changes on it is a merge decision and belongs to the human too;
 
 ## Host adapter
 
-Detect the host from the available plugin surface before running a playbook.
-
-Claude Code uses `commands/vistack.md`, Claude agents, `.claude/state/`, and
-`.claude/worktrees/`.
-
-Codex uses this skill in the current thread and uses `.codex/vistack/state/` and
-`.codex/vistack/worktrees/`. The thread may write only after explicitly adopting the owning
-role's contract, such as `implementer`, `senior-implementer`, or `qa-verifier`, recorded as
-a `dispatched` ledger row naming the role and tier; the coordinator role itself never
-writes. If the host cannot keep a process alive after the thread ends, record that
-limitation and leave a resumable state file. Never claim that an overnight monitor is active
-without a live owner and wake mechanism.
-
-A read-only or scratch-directory lane, such as a reviewer, a design runner, or a judge, may
-fan out on Codex as its own `codex exec --ephemeral -m <model>` process, so it keeps an
-independent context: `--sandbox read-only` for a reader, `--sandbox workspace-write -C
-<scratch dir>` for a runner. A role that writes to a worktree is adopted sequentially in the
-thread.
-
-On Codex a Claude-only step stays in the task list, skipped under Step 2 with the host as
-the reason: do not run `/loop`, `claude attach`, Claude issue-comment upserts, or
-Claude-only agent declarations. Continue the equivalent phase in the current thread unless a
-real fence is reached.
-
-The state root and worktree root are selected once per run. Never mix Claude and Codex roots.
-A run resumes on the host that created it.
-
-Plugin scripts resolve from the plugin root, not the consuming repository. On Claude Code
-write `scripts/...` as `${CLAUDE_PLUGIN_ROOT}/scripts/...`, and prefix
-`skills/<name>/scripts/...` the same way; on Codex use the installed plugin path. Keep the
-working directory in the consuming repository, because switch files, decision history, and
-run state resolve against it.
+Resolve the current host once. On Codex, adopt a worktree-writing role in the thread and
+record its role and tier before editing. Keep Claude-only steps in the checklist with a
+host skip reason. Keep each run on its original host.
+Read the matching instructions in `skills/vistack/references/host-adapters.md` for
+paths, lane launch, and wake mechanisms. Load only that host's instructions on pickup.
 
 ## Agent tree
 
-The work runs on three levels. The owner is the human client. The coordinator is the main
-session. Workers are independent lanes with one job each, and they run in parallel. On Codex
-the roles are adopted in the thread, writers one after another (Host adapter), and the model
-column does not apply.
-
-| Layer | Role | Default model · effort | Job |
-|---|---|---|---|
-| Owner | the human client | human | sets requirements, corrects, answers fences, merges |
-| Coordinator (main session) | router and `coordinator` | Opus 5.5 · xhigh | hears every owner requirement, plans, decides, delegates, reviews worker output, verifies evidence; writes only the state file, the ledger, and the session record |
-| Fork layer | `laya-decision` | code | sharp forks run in code; split forks return to the main session |
-| Explorer | `analyst` | opus · medium | reads the code |
-| Researcher | `researcher` | opus · medium | pulls the docs |
-| Worker, mechanical | `implementer`, `design-implementer` | sonnet · high | repetitive edits, basic utils, unit tests |
-| Worker, complex | `senior-implementer` | opus · xhigh | data shapes, contracts, boundaries, hot paths |
-| DevOps | `devops` | opus · medium | CI failures a slice did not cause, pipelines, environments, dependency and health audits |
-| Judgment roles | `groomer`, `planner`, `pr-author`, `unblocker` | opus · high; `pr-author` medium | tickets, slices, PRs, blockers |
-| Crash hunting | `crash-hunter` | sonnet · high | boots the consuming repository's app on loopback against a disposable database, fuzzes it, and proves crashes and fixes by replay |
-| Verification | `qa-verifier`, `health-check` | sonnet · medium, haiku | QA evidence, adversarial audit |
-| Reporting | `report-writer` | sonnet · medium | renders one HTML page from state, ledger, diff, or a code map; never publishes |
-| Design and review | `design-runner`, `reviewer`, `pr-reviewer`, `mention-responder` | opus · high, `mention-responder` medium; Luna on Codex | `architect` candidates, `interrogate` findings, `review-pr` findings, `review-watch` replies |
-| Advisor | advisor tool, else `advisor` | Opus 5.5 | before a plan, when an error repeats, before done |
-
-What crosses levels:
-
-- Owner to coordinator: requests, kept verbatim; corrections; fence answers.
-- Coordinator to owner: phase reports (Final report), fence questions
-  (`skills/autonomy-has-fences/SKILL.md`), and merge decisions (Merge boundary).
-- Coordinator and workers: a standalone brief goes down and a report with its evidence comes
-  up (`skills/coordinate/SKILL.md`). A worker's question for the owner travels in that report.
-
-| Job | Owning role |
-|---|---|
-| Analysis | `analyst` |
-| Research | `researcher` |
-| Advice and consult | the advisor at its checkpoints; `reviewer` through `interrogate` or `architect` |
-| Development | `implementer`, `senior-implementer`, `design-implementer`, by tier |
-| Addressing review comments | the slice's tier owner, through the project's `address-ai-reviews` |
-| Answering comments that tag the operator on another author's PR | `mention-responder`, through `skills/review-watch/SKILL.md` |
-| Feedback | the role that owns the mistaken work, through the per-correction pass in `skills/improve/SKILL.md` (Step 0); a repeated class goes to `/vistack:improve` |
-| Fuzzing a local app, and replaying a crash or a fix's proof | `crash-hunter` |
-| DevOps and project health | `devops`; `health-check` audits one diff, not the project |
+The coordinator owns state, dispatch, and evidence. A slice's tier owner writes its
+changes. When a playbook names an unfamiliar role, look it up in
+`skills/vistack/references/agent-tree.md`.
 
 ## Fork layer
 

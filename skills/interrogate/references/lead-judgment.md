@@ -34,7 +34,7 @@ Security and correctness findings get extra scrutiny even from a single reviewer
 
 ## Same-family reviewers
 
-viStack reviewers run on the current host's model: opus on Claude Code, Luna on Codex. Their
+viStack reviewers run on the current host's model: opus on Claude Code, the configured model on Codex. Their
 independence comes from fresh context, not from different model families, so they share blind
 spots. Weigh agreement accordingly: consensus among same-family reviewers is strong evidence
 that a finding is real, but silence is weak evidence that nothing is wrong. Never read an

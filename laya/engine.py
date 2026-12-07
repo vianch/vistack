@@ -490,7 +490,7 @@ class DecisionEngine:
         return [(self._backend_name, self._backend), *fallbacks]
 
     def _id(self, request_id: str | None) -> str:
-        return request_id or f"dec_{uuid.uuid4().hex[:16]}"
+        return request_id or f"dec_{uuid.uuid4().hex}"
 
     def _decision(
         self,
@@ -1017,5 +1017,5 @@ class DecisionEngine:
             else:
                 final = self._fallback(ctx, baseline, reason="; ".join(errors), decision_id=decision_id, near_misses=near_misses, declined=declined)
         if self.history:
-            self.history.append_decision(final, ctx)
+            self.history.append_decision(final, ctx, generated_id=not request_id)
         return final

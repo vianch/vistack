@@ -9,7 +9,7 @@ import os
 from typing import Any
 
 
-LEGACY_STATE_ROOT = ".codex/vistack"
+CODEX_STATE_ROOT = ".codex/vistack"
 CONFIG_NAME = "decisions.json"
 # The switch file's name before 0.23.0: read while no decisions.json exists beside it, and
 # removed when the switch is next written.
@@ -45,9 +45,14 @@ KNOWN_ENV = frozenset(
 
 
 def state_root() -> str:
-    """Claude Code sets ``CLAUDECODE`` in its shells; every other host keeps the Codex root."""
+    """Use the launcher override or infer the host from the current shell."""
 
-    return ".claude/vistack" if os.environ.get("CLAUDECODE") == "1" else LEGACY_STATE_ROOT
+    host = os.environ.get("VISTACK_HOST")
+    if host == "claude":
+        return ".claude/vistack"
+    if host == "codex" or os.environ.get("CODEX_THREAD_ID"):
+        return CODEX_STATE_ROOT
+    return ".claude/vistack" if os.environ.get("CLAUDECODE") == "1" else CODEX_STATE_ROOT
 
 
 def default_config_path() -> str:
@@ -83,7 +88,8 @@ def resolve_config_path(path: str | Path | None = None) -> Path:
         explicit = Path(path)
         return _earlier_name(explicit) or explicit
     host = Path(default_config_path())
-    for candidate in (host, Path(LEGACY_STATE_ROOT) / CONFIG_NAME):
+    candidates = (host,) if host.parent == Path(CODEX_STATE_ROOT) else (host, Path(CODEX_STATE_ROOT) / CONFIG_NAME)
+    for candidate in candidates:
         found = candidate if candidate.exists() else _earlier_name(candidate)
         if found is not None:
             return found

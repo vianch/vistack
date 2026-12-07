@@ -115,6 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     decision.add_argument("decision_type", choices=DECISION_TYPES)
     decision.add_argument("--context", help="JSON context file; stdin is used when omitted")
     decision.add_argument("--request-id", help="stable id for retry-safe history recording")
+    decision.add_argument("--brief", action="store_true", help="omit diagnostic fields for sharp forks; history retains them")
     _add_runtime_options(decision)
 
     server = commands.add_parser("serve", help="run the long-lived JSONL decision server")
@@ -303,7 +304,13 @@ def main(argv: list[str] | None = None) -> None:
         context = _json_context(args)
         _require_options(args.decision_type, context)
         result = _engine(args).decide(context, decision_type=args.decision_type, request_id=args.request_id)
-        print(json.dumps(result.to_dict(), indent=2, sort_keys=True, ensure_ascii=False))
+        payload = result.to_dict()
+        if args.brief and result.fork == "sharp":
+            for key in ("alternatives", "change_conditions", "created_at", "evidence_considered", "probabilities"):
+                del payload[key]
+            print(json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False))
+        else:
+            print(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False))
         return
     if args.command == "serve":
         engine = _engine(args)

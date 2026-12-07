@@ -307,7 +307,9 @@ python3 scripts/vistack-decision.py decisions status
 The older `laya on|off|status` spelling still works as an alias.
 
 The switch lives in the host's state root: `.claude/vistack/decisions.json` under Claude Code
-(detected from `CLAUDECODE`) and `.codex/vistack/decisions.json` elsewhere. Under Claude Code a
+and `.codex/vistack/decisions.json` on Codex and by default. `VISTACK_HOST=claude` or
+`VISTACK_HOST=codex` takes precedence in a launcher. Otherwise a populated
+`CODEX_THREAD_ID` wins over an inherited `CLAUDECODE=1`. Under Claude Code a
 switch written earlier to the Codex root is still read until `decisions on` or `decisions off` writes
 the Claude one. Before 0.23.0 the file was named `laya.json`; it is still read while no
 `decisions.json` sits beside it, and the next `decisions on` or `decisions off` writes
@@ -360,6 +362,9 @@ python3 scripts/vistack-decision.py decision grooming \
   --context examples/laya/grooming.json \
   --backend auto
 ```
+
+For interactive tool calls, add `--brief` to show a compact sharp decision while
+keeping the full JSONL record. Split decisions retain the full response.
 
 The supported decision types are:
 
@@ -558,11 +563,14 @@ repeating error, before done — are not forks (`skills/advisor/SKILL.md`).
 ## History and human overrides
 
 The CLI records JSONL history in the host's state root by default:
-`.claude/vistack/decision-history.jsonl` under Claude Code (`CLAUDECODE=1`), else
+`.claude/vistack/decision-history.jsonl` under Claude Code and
 `.codex/vistack/decision-history.jsonl`. Pass `--history` for another location. Add that path
 to the consuming repository's ignore rules. Sensitive-looking fields are redacted before they
 are written; evidence output is scrubbed too (`docs/guide/fork-questions.md`, Done). The
 deck's Decisions tab shows this session's rows of every type from the Claude Code file, beside the forks the deck asks itself (`docs/guide/deck.md`, Decisions).
+
+Decisions with generated IDs append without scanning existing history. Explicit
+`--request-id` values still check history so a retried decision produces one event.
 
 Record feedback without editing the skill:
 

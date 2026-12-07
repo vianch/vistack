@@ -18,6 +18,7 @@ class HistoryStore:
 
     Event ids already on disk are indexed incrementally: each append reads only the bytes
     written since this store last looked, so append cost stays flat as the history grows.
+    Decisions with generated IDs skip the index. A later retry can still index those rows.
     """
 
     def __init__(self, path: str | Path) -> None:
@@ -64,15 +65,16 @@ class HistoryStore:
                 self._ids.add(str(value["event_id"]))
         self._offset += complete
 
-    def _append(self, event: Mapping[str, Any]) -> bool:
+    def _append(self, event: Mapping[str, Any], *, deduplicate: bool = True) -> bool:
         event_id = event.get("event_id")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("ab+") as stream:
             fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
             try:
-                self._index_new_lines(stream)
-                if event_id and str(event_id) in self._ids:
-                    return False
+                if deduplicate:
+                    self._index_new_lines(stream)
+                    if event_id and str(event_id) in self._ids:
+                        return False
                 encoded = (json.dumps(redact(dict(event)), sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
                 end = stream.seek(0, os.SEEK_END)
                 if end:
@@ -85,14 +87,15 @@ class HistoryStore:
                 stream.write(encoded)
                 stream.flush()
                 os.fsync(stream.fileno())
-                self._offset = stream.tell()
-                if event_id:
-                    self._ids.add(str(event_id))
+                if deduplicate:
+                    self._offset = stream.tell()
+                    if event_id:
+                        self._ids.add(str(event_id))
             finally:
                 fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
         return True
 
-    def append_decision(self, decision: Decision, context: DecisionContext) -> bool:
+    def append_decision(self, decision: Decision, context: DecisionContext, *, generated_id: bool = False) -> bool:
         return self._append(
             {
                 "event_id": f"decision:{decision.decision_id}",
@@ -103,7 +106,8 @@ class HistoryStore:
                 "context": context.to_dict(),
                 "result": None,
                 "human_override": None,
-            }
+            },
+            deduplicate=not generated_id,
         )
 
     def record_override(

@@ -5,8 +5,7 @@ settles types and boundaries before implementation by having independent runners
 competing designs and synthesizing the best one. `interrogate` has independent reviewers try
 to break the result. `swarm` covers slices or races when the job is coverage, not synthesis.
 
-Runners and reviewers run one pinned model per host, whatever the main session runs: opus on Claude Code,
-Luna (`gpt-6-luna`) on Codex. There is no per-reviewer model list to maintain.
+Runners and reviewers use opus on Claude Code and inherit the configured model on Codex.
 
 ## Settle the shape with `architect`
 
@@ -110,7 +109,7 @@ or the playbook ask for; neither replaces the other.
 | | Claude Code | Codex | OpenCode |
 |---|---|---|---|
 | Invoke | `/vistack:architect`, `/vistack:interrogate` | `$vistack:architect`, `$vistack:interrogate` | ask for the skill by name |
-| Runners and reviewers | `design-runner` and `reviewer` agents on opus, dispatched in parallel | separate `codex exec --ephemeral -m gpt-6-luna` processes; reviewers in a read-only sandbox | the current model, one at a time in the thread |
+| Runners and reviewers | `design-runner` and `reviewer` agents on opus, dispatched in parallel | independent lanes with the configured model, reviewers read-only | the current model, one at a time in the thread |
 | Independence | fresh context per agent | fresh process per runner or reviewer | reduced — recorded in the ledger |
 
 ## Patterns considered

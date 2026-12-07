@@ -46,9 +46,9 @@ The shared router therefore adapts the same playbooks to the current Codex threa
   role (`implementer`, `senior-implementer`, `qa-verifier`, …); the coordinator role itself
   never writes.
 - A read-only or scratch-directory lane — a reviewer, a design runner, a judge, a QA lane —
-  runs as its own `codex exec --ephemeral -m <model>` process so it keeps an independent
-  context. The model is the one Codex runs, Luna (`gpt-6-luna`). Roles that write to a
-  worktree are adopted in the thread.
+  uses a native agent with the required scope when available, or a separate
+  `codex exec --ephemeral` process. It inherits the configured model. Roles that write
+  to a worktree are adopted in the thread.
 - Playbook steps remain the source of truth and are followed in order.
 - Run state and the decision ledger live under `.codex/vistack/state/`.
 - Slice worktrees live under `.codex/vistack/worktrees/`.
@@ -73,7 +73,9 @@ preferences. Project invariants stay in viStack principles and playbooks.
 QA gets its own lane on Codex too (`skills/coordinate/SKILL.md`, QA lanes). A QA lane writes
 only its evidence directory, `.codex/vistack/state/qa/<slug>/<slice-or-pr>/<head7>/`, so it
 fans out as a scratch-directory process:
-`codex exec --ephemeral --sandbox workspace-write -C <lane dir>`. Call the script with the
+`codex exec --ephemeral --sandbox workspace-write -C <lane dir>`. Add
+`--skip-git-repo-check` when the preselected lane directory is outside a Git checkout.
+Call the script with the
 installed plugin path, `node <plugin path>/skills/qa-video/scripts/qa-video.mjs <command>`,
 and pass absolute paths for `--playwright` (the consuming repository's
 `node_modules/playwright`) and for the credential file, because neither resolves under
@@ -90,8 +92,8 @@ thread, with a `dispatched` row, rather than spawned. There is no artifact publi
 
 ## Reviewing another author's PR
 
-`review-pr` runs each reviewer as a `codex exec --ephemeral --sandbox read-only -m <model>
--C <checkout>` lane. Codex does not load `agents/`, so the filled brief
+`review-pr` runs each reviewer in an independent read-only lane. The CLI fallback is
+`codex exec --ephemeral --sandbox read-only -C <checkout>`. Codex does not load `agents/`, so the filled brief
 (`skills/review-pr/references/reviewer-brief.md`) carries the reviewer role, the stack
 checklist, and the voice path. The reviewer drafts findings and never posts. The thread
 gathers the PR, diff, and checkout before any lane starts, because network access inside a

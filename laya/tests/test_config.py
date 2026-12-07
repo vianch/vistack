@@ -9,7 +9,7 @@ from pathlib import Path
 
 from unittest.mock import patch
 
-from laya.config import KNOWN_ENV, default_config_path, read_settings, resolve_config_path, write_enabled
+from laya.config import KNOWN_ENV, default_config_path, default_history_path, read_settings, resolve_config_path, write_enabled
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -96,6 +96,9 @@ class ConfigTests(unittest.TestCase):
 
 class HostStateRootTests(unittest.TestCase):
     def setUp(self):
+        environment = patch.dict(os.environ, {"VISTACK_HOST": "", "CODEX_THREAD_ID": ""})
+        environment.start()
+        self.addCleanup(environment.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.previous = os.getcwd()
         os.chdir(self.directory.name)
@@ -109,6 +112,21 @@ class HostStateRootTests(unittest.TestCase):
             self.assertEqual(default_config_path(), ".claude/vistack/decisions.json")
         with patch.dict(os.environ, {"CLAUDECODE": ""}):
             self.assertEqual(default_config_path(), ".codex/vistack/decisions.json")
+
+    def test_codex_thread_takes_precedence_over_inherited_claude_marker(self):
+        Path(".claude/vistack").mkdir(parents=True)
+        Path(".claude/vistack/decisions.json").write_text('{"enabled": false}')
+        with patch.dict(os.environ, {"CLAUDECODE": "1", "CODEX_THREAD_ID": "codex-thread", "VISTACK_LAYA_ENABLED": ""}):
+            self.assertEqual(default_history_path(), ".codex/vistack/decision-history.jsonl")
+            self.assertTrue(read_settings().enabled)
+
+    def test_explicit_launcher_host_takes_precedence_over_inherited_markers(self):
+        for host, marker, expected in (
+            ("claude", {"CODEX_THREAD_ID": "parent-thread"}, ".claude/vistack"),
+            ("codex", {"CLAUDECODE": "1"}, ".codex/vistack"),
+        ):
+            with self.subTest(host=host), patch.dict(os.environ, {"VISTACK_HOST": host, **marker}):
+                self.assertEqual(default_history_path(), f"{expected}/decision-history.jsonl")
 
     def test_an_earlier_codex_root_switch_still_holds_under_claude(self):
         Path(".codex/vistack").mkdir(parents=True)

@@ -27,9 +27,11 @@ home and check that the pointers still describe it.
 | The four fences | `skills/autonomy-has-fences/SKILL.md` |
 | Ranking a maintenance or crash candidate by production-incident risk, and the trigger vocabulary for picked versus named changes | `skills/maintenance/references/risk-rubric.md`, `skills/maintenance/references/triggers.md` |
 | Crash kinds, signatures, validity, the loopback guard, the pre-boot gate, and the crash-hunt config | `skills/crash-hunt/SKILL.md`, `skills/crash-hunt/references/crash.md` |
-| Merge boundary, run report, script path resolution, Codex role adoption | `skills/vistack/SKILL.md` (Merge boundary, Final report, Host adapter) |
-| Hierarchy (owner → coordinator → workers), what crosses levels, job owners | `skills/vistack/SKILL.md` (Agent tree) |
-| Delegation (the main session runs no work an owning role owns), the tier rule, and QA lanes | `skills/coordinate/SKILL.md` (Dispatch rules, QA lanes) |
+| Merge boundary and run report | `skills/vistack/SKILL.md` (Merge boundary, Final report) |
+| Script path resolution, host-specific roles and lane launch | `skills/vistack/references/host-adapters.md` |
+| Hierarchy (owner → coordinator → workers), what crosses levels, job owners | `skills/vistack/references/agent-tree.md` |
+| Delegation (the main session runs no work an owning role owns) and the tier rule | `skills/coordinate/SKILL.md` (Dispatch rules) |
+| QA lanes | `skills/coordinate/references/qa-lanes.md` |
 | Which model and effort a dispatch runs on: when to call `model-selection` and what to pass | `skills/coordinate/SKILL.md` (Dispatch rules); the ladder, pinned roles, and bands in `laya/model_selection.py` |
 | The rules a fork-layer question follows, the coding-loop decisions mapped to decision types, and how a question change is measured | `docs/guide/fork-questions.md` |
 | Enhancing a request, brief, or dossier, and what the original is kept for | `skills/prompt-enhancer/SKILL.md` |

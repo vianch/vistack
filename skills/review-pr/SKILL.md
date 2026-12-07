@@ -156,7 +156,7 @@ bodies against it.
 | Host | Reviewers | Posting |
 |---|---|---|
 | Claude Code | `pr-reviewer` agents, dispatched in parallel | the main session runs the script |
-| Codex | one `codex exec --ephemeral --sandbox read-only -m <model> -C <dir>/repo` lane per reviewer, with the filled brief as its prompt; the lane rule is the Host adapter in `skills/vistack/SKILL.md` | in the thread, after every lane has exited |
+| Codex | one independent read-only lane rooted at `<dir>/repo` per reviewer, with the filled brief as its prompt; the lane rule is the Host adapter in `skills/vistack/SKILL.md` | in the thread, after every lane has exited |
 | OpenCode | the thread works through the brief, one reviewer at a time | in the thread |
 
 Codex does not load `agents/`, so the brief carries the role, the stack checklist, and the

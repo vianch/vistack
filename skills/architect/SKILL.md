@@ -17,7 +17,7 @@ scrap.
 | Host | Runner | How |
 |---|---|---|
 | Claude Code | the `design-runner` agent (opus) | dispatch every runner in one message, in parallel |
-| Codex | Luna, the model in `~/.codex/config.toml` (`gpt-6-luna`) | one `codex exec --ephemeral -m <model>` process per runner, writing only to its own directory |
+| Codex | the configured model | one independent lane per runner, writing only to its own directory |
 | OpenCode | the configured model | one runner at a time in the thread; record `independence: reduced` |
 
 Codex lanes follow the host adapter's lane rule in `skills/vistack/SKILL.md`. Each runner

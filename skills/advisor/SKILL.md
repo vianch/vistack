@@ -30,8 +30,8 @@ They never reach the advisor.
 
 ## How to consult
 
-Run `skills/prompt-enhancer/SKILL.md` before each consultation. It shapes what you send, not
-what the advisor reads: the transcript is never rewritten.
+Use `skills/prompt-enhancer/SKILL.md` when the checkpoint question or fallback dossier
+needs restructuring. Keep the original beside any rewritten text.
 
 1. **Claude Code with the advisor tool on.** Name the checkpoint and ask its question over
    the enhanced request, with the original beside it. The advisor already reads the full
@@ -40,7 +40,7 @@ what the advisor reads: the transcript is never rewritten.
    rejected pairing. Dispatch the `advisor` agent with a dossier: the
    checkpoint, the finish predicate, the plan or the error with its attempt log, the diff
    summary, and the evidence paths. A `done` dossier also carries the run report path when
-   one exists. Enhance the dossier and keep every evidence path in it. The agent sees only
+   one exists. Keep every evidence path in the dossier. The agent sees only
    the dossier, so a missing part is a blind spot.
 3. **Codex.** Mark the checkpoint `step-skipped` with the host reason; the enhancer pass
    before it is skipped in the same row. Adopting the advisor role in the same thread is not

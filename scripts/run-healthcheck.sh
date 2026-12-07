@@ -19,11 +19,11 @@ cd "$HOME"
 
 case "$host" in
   claude)
-    claude -p "/vistack:$routine $instruction" --permission-mode plan --output-format text \
+    VISTACK_HOST=claude claude -p "/vistack:$routine $instruction" --permission-mode plan --output-format text \
       --model "${VISTACK_HEALTHCHECK_MODEL:-sonnet}" >"$output"
     ;;
   codex)
-    codex exec --ephemeral --sandbox read-only --skip-git-repo-check -C "$HOME" \
+    VISTACK_HOST=codex codex exec --ephemeral --sandbox read-only --skip-git-repo-check -C "$HOME" \
       -o "$output" "\$vistack:$routine $instruction" >/dev/null
     ;;
   opencode)

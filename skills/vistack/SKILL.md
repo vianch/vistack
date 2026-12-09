@@ -18,6 +18,7 @@ Once this skill starts, every later turn stays inside the open playbook.
 | User input | Action |
 |---|---|
 | `babysit <slug>` or a monitor wake | Run one babysit pass, then return to the open playbook. Do not re-match. |
+| `usage` or `usage: <topic>` during an open run | Run `skills/vistack/playbooks/usage.md` in the current thread, then resume the current step. Do not re-match. |
 | A request for a report, chart, diagram, flow, architecture view, or other page about the open run | Run `skills/html-report/SKILL.md` against the run's state and ledger, then return to the open playbook. Do not re-match. |
 | A request to review, comment on, or give feedback on someone else's PR by URL | Run `skills/review-pr/SKILL.md`, then return to the open playbook, or to idle when none is open. Do not re-match. |
 | A how, why, teach, or recall question that needs only an answer in the thread, including what a term means or a read-only glossary check, or a request to grill a plan without writing docs | Run `skills/understanding/SKILL.md`, then return to the open playbook, or to idle when none is open. Do not re-match. |
@@ -27,6 +28,7 @@ Once this skill starts, every later turn stays inside the open playbook.
 | A request for the operator's own activity, performance, or contribution report for a period | Run `skills/user-performance/SKILL.md`, then return to the open playbook, or to idle when none is open. Do not re-match. |
 | `/vistack:review-watch` with `on`, `off`, `status`, or `pass`, or its loop firing | Run `skills/review-watch/SKILL.md` with that argument, then return to the open playbook, or to idle when none is open. Do not re-match. |
 | The operator corrects how an agent works, not what the work is | Run the per-correction pass in `skills/improve/SKILL.md`: it routes the fix to the owning role, records and classes the correction, and proposes `/vistack:improve` for a repeated class in the next phase report. Do not re-match. |
+| A request for the other coding agent's opinion on the open run | Use `skills/coordinate/references/peer-consultation.md`, then resume the current step. Do not re-match. |
 | Any other mid-run input | Continue the next unchecked playbook step. |
 | `new task` | Close the current run if safe, then return to the principles index and match again. |
 | A second unrelated request | Finish or run `pause-safely`, then wait for `new task`. |
@@ -60,6 +62,7 @@ decides, and a failed call changes nothing.
 
 | Playbook | Match when |
 |---|---|
+| `usage` | The user explicitly enters `usage` or `usage: <topic>` to ask how to use the workflow. |
 | `intake` | The request is raw or its ticket has not passed readiness. |
 | `investigation` | The user wants understanding or a recommendation and no code change. |
 | `html-report` | The deliverable is a page: an HTML report, chart, graph, diagram, timeline, board, toggle editor, design-token sheet, or Claude artifact. |
@@ -123,6 +126,9 @@ An overnight handoff also records:
 - the wake mechanism and the time or side-effect rule that identifies a stalled lane.
 
 ## Step 4. Choose the role contract
+
+For `usage`, run the read-only playbook in the current thread. After answering, leave the
+router ready to match the next request. The remaining dispatch steps do not apply.
 
 Agent frontmatter sets each role's default model and effort; `model-selection` moves one
 dispatch off it under the Dispatch rules of `skills/coordinate/SKILL.md`. The

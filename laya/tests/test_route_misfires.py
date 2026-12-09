@@ -154,5 +154,25 @@ class ImproveAndAuthoringTests(unittest.TestCase):
             self.assertGreaterEqual(result.confidence, 0.85, request)
 
 
+class UsageRouteTests(unittest.TestCase):
+    def test_explicit_help_routes_even_when_the_topic_names_an_action(self):
+        for request in (
+            "usage",
+            "/vistack:vistack usage: how do I pause a run?",
+            "$vistack:run usage: ask the other coding agent for advice",
+            "usage: take #42 unattended",
+        ):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("usage", "sharp"), request)
+
+    def test_usage_in_a_work_request_keeps_its_existing_route(self):
+        for request, expected in (
+            ("Create a usage playbook", "authoring-skill"),
+            ("usage examples are broken, fix them", "bug-fix"),
+            ("Add a CPU usage panel", "perf-issue"),
+        ):
+            self.assertEqual(route(request).action, expected, request)
+
+
 if __name__ == "__main__":
     unittest.main()

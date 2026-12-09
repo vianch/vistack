@@ -66,6 +66,10 @@ _COMPILED = tuple(
 )
 _PRIORITY = {name: index for index, (name, _) in enumerate(CLASS_SIGNALS)}
 
+_USAGE = re.compile(
+    r"(?:(?:/|\$)vistack(?::(?:vistack|run|orchestrator|coordinator))?\s+)?usage(?:\s*:\s*\S.*)?",
+    re.DOTALL,
+)
 _OVERNIGHT = re.compile(r"\b(?:going to bed|step(?:ping)? away|overnight|run until done|don'?t stop)\b")
 _OVERNIGHT_RUN_NOUN = re.compile(r"\b(?:of|about|from) (?:the|last|this|that|tonight'?s|last night'?s) overnight (?:runs?|work|jobs?|queue)\b")
 _AUTOPILOT_FULL = re.compile(r"\b(?:autopilot full|independent (?:prs?|pull requests|queue|tickets))\b")
@@ -286,6 +290,8 @@ def _route(context: DecisionContext) -> tuple[str, float, str, Classification, s
 def _matched_route(context: DecisionContext) -> tuple[str, float, str, Classification, str]:
     request = _request(context).lower()
     classification = score_classes(context)
+    if _USAGE.fullmatch(request.strip()):
+        return "usage", 0.96, "The user explicitly asked for workflow usage help.", classification, "explicit"
     state = {str(key).lower(): value for key, value in context.current_state.items()}
     phase = str(state.get("phase", "")).lower()
     if phase == "blocked" or state.get("blockers"):

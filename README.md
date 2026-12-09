@@ -10,7 +10,7 @@ playbook, one role phase per slice, stopping at merge-ready.
 `vistack` is the identifier you install and invoke. **viStack** is what it is called in
 prose. Same thing. It runs on Claude Code, Codex, Grok Build, and OpenCode.
 
-**Version:** `0.39.2`
+**Version:** `0.40.0`
 
 **Contents:** [install](#install) · [usage](#usage) ·
 [QA evidence: screenshots and video](#qa-evidence-screenshots-and-video) ·
@@ -631,6 +631,7 @@ files are the source of truth, so they are not restated here.
 
 | Playbook | Use it when |
 |---|---|
+| [`usage`](skills/vistack/playbooks/usage.md) | you enter `usage` or `usage: <topic>` for help with the workflow |
 | [`intake`](skills/vistack/playbooks/intake.md) | the request is raw — no ticket, or one that has not passed a readiness gate |
 | [`investigation`](skills/vistack/playbooks/investigation.md) | the ask is to understand, not to change. Read-only by contract |
 | [`feature`](skills/vistack/playbooks/feature.md) | new behaviour behind a specified acceptance criterion |

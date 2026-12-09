@@ -100,6 +100,10 @@ a ledger row did not happen.
 
 ## Dispatch rules
 
+- When the user asks for the other coding agent's input, or an independent opinion would
+  change the next action on a disputed design or blocker, use
+  `skills/coordinate/references/peer-consultation.md`. A consultation is advisory. Keep the
+  assigned owner and verification path for the slice.
 - One slice uses one worktree, one branch, and one owning agent.
 - Every write goes to the role that owns it, including a playbook step that names no owner:
   code, tests, and contract files to the slice's tier owner, a blocker fix to `unblocker`,

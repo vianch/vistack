@@ -1,6 +1,21 @@
-# Using viStack
+# Playbook: usage
 
-One command. The request shape is what makes it work.
+Use this checklist to start, steer, or resume a run on Claude Code or Codex. For help with
+one step, run `/vistack:vistack usage: <topic>` or `$vistack:vistack usage: <topic>`.
+
+## Steps
+
+1. [Write the request](#write-the-request). Name the work, a completion check, and the
+   behaviour to preserve. For unattended work, record the permissions and when to stop.
+2. Start the run with `/vistack:vistack <request>` in Claude Code or
+   `$vistack:vistack <request>` in Codex. Check that the selected playbook and finish
+   condition match what you asked for.
+3. [Steer the open run](#sticky-mode) with follow-up instructions. If a second opinion
+   would help, [ask the other coding agent](#ask-the-other-coding-agent) a specific question.
+4. Check the finish condition against the [run report](#reports-and-pages) or the evidence
+   in the thread. Pick up a paused or interrupted run with the [resume steps](#resuming).
+
+## Write the request
 
 ```
 /vistack <what you observed or want>. Done means <checkable condition>.
@@ -40,6 +55,14 @@ coordinator should delegate. A Sonnet main session changes cost, not the delegat
 and nothing in agent frontmatter needs editing. Advisor selection is a separate launch
 setting: `--advisor`, which `claude --help` does not list, or `advisorModel`
 (`skills/advisor/SKILL.md`, Setup).
+
+## Ask the other coding agent
+
+During a run, say “Ask Claude to check this diagnosis” from Codex or “Ask Codex to compare
+these options” from Claude Code. The coordinator sends the question and relevant context to a
+fresh turn and reads the reply automatically. Both directions use the installed, signed-in
+CLIs. [Consultation workflow](../../skills/coordinate/references/peer-consultation.md)
+
 ## Sticky mode
 
 Once `/vistack` has run, the session is in viStack mode.

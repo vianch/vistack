@@ -33,6 +33,7 @@ OPEN_ACTION_TYPES = ("tool-selection", "file-selection")
 FORKS = ("sharp", "split")
 
 PLAYBOOKS = (
+    "usage",
     "intake",
     "investigation",
     "feature",

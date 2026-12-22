@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 830 300" width="830" height="300" role="img" aria-labelledby="title desc">
+  <title id="title">One plan, two independent changes</title>
+  <desc id="desc">The search form and the email alerts each get a draft PR, QA and an audit. The coordinator collects both results for the run report.</desc>
+  <style>
+    text { fill: #f1f5ff; font: 600 25px system-ui, sans-serif; text-anchor: middle }
+    .trace { opacity: 0; stroke-dasharray: 5 115; stroke-linecap: round; stroke-width: 5 }
+    @media (prefers-reduced-motion: no-preference) {
+      .trace { animation: travel 7s linear infinite }
+      .bottom { animation-delay: .65s }
+    }
+    @keyframes travel {
+      0% { opacity: 0; stroke-dashoffset: 5 }
+      5%, 74% { opacity: 1 }
+      82%, 100% { opacity: 0; stroke-dashoffset: -100 }
+    }
+  </style>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop stop-color="#121f39"/><stop offset="1" stop-color="#181732"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1" fill="#9fb8ff" opacity=".17"/>
+    </pattern>
+    <path id="top" pathLength="100" d="M74 130h34c48 0 20-69 72-69h470c52 0 24 69 72 69h34"/>
+    <path id="bottom" pathLength="100" d="M74 130h34c48 0 20 69 72 69h470c52 0 24-69 72-69h34"/>
+    <g id="stage" stroke="currentColor" stroke-width="2">
+      <circle r="33" fill="#10192f"/>
+      <circle r="28" fill="currentColor" fill-opacity=".09" stroke="none"/>
+    </g>
+    <g id="pr">
+      <use xlink:href="#stage"/>
+      <circle cx="-11" cy="-11" r="4"/><circle cx="-11" cy="11" r="4"/><circle cx="11" cy="11" r="4"/>
+      <path d="M-11-7V7M11 7V-5q0-6-6-6H0m5-5-5 5 5 5"/>
+    </g>
+    <g id="qa">
+      <use xlink:href="#stage"/>
+      <path d="M0-17 14-11V-1Q14 10 0 18Q-14 10-14-1V-11ZM-6 0l4 4 8-9"/>
+    </g>
+    <g id="lane" stroke="currentColor" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m318-6 7 6-7 6m162-12 7 6-7 6"/>
+      <use xlink:href="#stage" x="237"/>
+      <use xlink:href="#pr" x="398"/>
+      <use xlink:href="#qa" x="560"/>
+    </g>
+  </defs>
+  <rect width="830" height="300" rx="16" fill="url(#bg)"/>
+  <rect width="830" height="300" rx="16" fill="url(#dots)"/>
+  <g fill="none" stroke-width="3">
+    <use xlink:href="#top" stroke="#4a89ab"/>
+    <use xlink:href="#bottom" stroke="#8166bc"/>
+    <use class="trace" xlink:href="#top" stroke="#a8f8ff"/>
+    <use class="trace bottom" xlink:href="#bottom" stroke="#e6d1ff"/>
+  </g>
+  <g stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(74 130)" color="#d2deff" stroke="currentColor">
+      <use xlink:href="#stage"/>
+      <path d="M-14-9l3 3 5-6m-8 12 3 3 5-6m-8 12 3 3 5-6M1-9h13M1 0h13M1 9h13"/>
+    </g>
+    <g transform="translate(0 61)" color="#7be3ff" stroke="currentColor">
+      <use xlink:href="#lane"/>
+      <circle cx="234" cy="-3" r="11"/><path d="m242 5 10 10"/>
+    </g>
+    <g transform="translate(0 199)" color="#c4a9ff" stroke="currentColor">
+      <use xlink:href="#lane"/>
+      <rect x="221" y="-12" width="32" height="24" rx="4"/><path d="m223-10 14 12 14-12"/>
+    </g>
+    <g transform="translate(756 130)" color="#78f4cd" stroke="currentColor">
+      <use xlink:href="#stage"/>
+      <path d="M-12-16H5l7 7v25h-24ZM4-15v7h7M-5-1h10M-5 7h7"/>
+    </g>
+  </g>
+  <text x="74" y="196">Plan</text><text x="756" y="196">Report</text>
+  <text x="237" y="126">Search UI</text><text x="398" y="126">Draft #42</text><text x="560" y="126">QA + audit</text>
+  <text x="237" y="265">Alerts</text><text x="398" y="265">Draft #43</text><text x="560" y="265">QA + audit</text>
+</svg>

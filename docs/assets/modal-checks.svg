@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="830" height="320" viewBox="0 0 830 320" role="img" aria-labelledby="title desc">
+  <title id="title">Two checks for the filter dialog</title>
+  <desc id="desc">At 375 pixels the full-screen filter should become a bottom sheet. At 1024 pixels it should remain a centered dialog.</desc>
+  <style>
+    text { text-anchor: middle; font: 600 24px system-ui, sans-serif; fill: #f3f6ff }
+    .width { fill: #c3cfe9; font: 21px ui-monospace, monospace }
+  </style>
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1" fill="#94afff" opacity=".17"/>
+    </pattern>
+    <g id="page" fill="#45516e">
+      <rect width="42" height="6" rx="3" y="2"/>
+      <rect width="10" height="10" rx="5" x="74"/>
+      <rect width="84" height="29" rx="4" y="19"/>
+      <rect width="36" height="6" rx="3" y="56"/>
+      <rect width="74" height="5" rx="2" y="70"/>
+    </g>
+    <g id="controls">
+      <path stroke="#28334f" stroke-width="6" stroke-linecap="round" d="M3 0H36"/>
+      <path stroke="#7f91b7" stroke-width="5" stroke-linecap="round" d="M3 16h60M3 27h45"/>
+      <path stroke="#6751dc" stroke-width="5" stroke-linecap="round" d="M3 16h23M3 27h32"/>
+      <circle cx="26" cy="16" r="4.5" fill="#6751dc"/><circle cx="35" cy="27" r="4.5" fill="#6751dc"/>
+      <rect width="76" height="14" y="40" fill="#6751dc" rx="6"/>
+    </g>
+  </defs>
+  <rect width="830" height="320" fill="#10192f" rx="16"/>
+  <rect width="830" height="320" fill="url(#dots)" rx="16"/>
+  <path d="M446 30V290" stroke="#435178" stroke-dasharray="5 6" stroke-width="2"/>
+  <g transform="translate(111 0)">
+    <text class="width" y="42">375 px</text>
+    <rect x="-56" y="65" width="112" height="178" rx="15" fill="#fce4e6" stroke="#ff9b98" stroke-width="4"/>
+    <use xlink:href="#controls" x="-38" y="92"/>
+    <text y="289" style="fill:#ffb1aa">Full screen</text>
+  </g>
+  <path d="M186 154h63m-14-14 14 14-14 14" stroke="#a795ff" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+  <g transform="translate(326 0)">
+    <text class="width" y="42">375 px</text>
+    <rect x="-56" y="65" width="112" height="178" rx="15" fill="#242f4b" stroke="#7be3ff" stroke-width="4"/>
+    <use xlink:href="#page" x="-42" y="80"/>
+    <rect x="-54" y="151" width="108" height="90" rx="12" fill="#e3f7ff"/>
+    <path d="M-12 160H12" stroke="#7f91b7" stroke-width="4" stroke-linecap="round"/>
+    <use xlink:href="#controls" x="-38" y="174"/>
+    <text y="289" style="fill:#7be3ff">Bottom sheet</text>
+  </g>
+  <g transform="translate(634 0)">
+    <text class="width" y="42">1024 px</text>
+    <rect x="-151" y="65" width="302" height="178" rx="14" fill="#242f4b" stroke="#78f4cd" stroke-width="4"/>
+    <path d="M-150 89H150" stroke="#526080" stroke-width="2"/>
+    <path d="M-136 77h24" stroke="#97a4c5" stroke-width="6" stroke-dasharray="0 10" stroke-linecap="round"/>
+    <use xlink:href="#page" x="-137" y="103"/><use xlink:href="#page" x="-42" y="103"/><use xlink:href="#page" x="53" y="103"/>
+    <path d="M-132 210h264" stroke="#45516e" stroke-width="28" stroke-dasharray="84 10"/>
+    <rect x="-70" y="115" width="140" height="100" rx="13" fill="#e2fff5" stroke="#152038" stroke-width="5"/>
+    <use xlink:href="#controls" x="-38" y="139"/>
+    <text y="289" style="fill:#78f4cd">Keep the dialog</text>
+  </g>
+</svg>

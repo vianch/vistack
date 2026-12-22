@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-labelledby="title desc">
+  <title id="title">viStack</title>
+  <desc id="desc">From ticket to draft PR. A branch enters a stack of three layers and exits at a check mark.</desc>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .signal { animation: route 4.8s ease-in-out both }
+      .lid { animation: lift 4.8s ease-in-out }
+      .tick { animation: check 4.8s ease-in-out }
+    }
+    @keyframes route {
+      0% { stroke-dashoffset: 140 }
+      86%, 100% { stroke-dashoffset: 0 }
+    }
+    @keyframes lift { 32%, 55% { transform: translateY(-13px) } }
+    @keyframes check { 75%, 98% { opacity: 1 } 86% { opacity: .35 } }
+  </style>
+  <defs>
+    <radialGradient id="sky" cx="71%" cy="50%" r="56%">
+      <stop stop-color="#202657"/><stop offset=".6" stop-color="#101830"/><stop offset="1" stop-color="#090f20"/>
+    </radialGradient>
+    <linearGradient id="ink" x2="1" y2=".25">
+      <stop stop-color="#6ddaff"/><stop offset=".52" stop-color="#779fff"/><stop offset="1" stop-color="#b89aff"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" x2=".86" y2=".8">
+      <stop stop-color="#5de9ff"/><stop offset=".47" stop-color="#588cff"/><stop offset="1" stop-color="#9255ff"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" x2="1" y2=".12">
+      <stop stop-color="#40cfff"/><stop offset=".5" stop-color="#2940bb"/><stop offset="1" stop-color="#795bff"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#57dfff"/><stop offset=".08" stop-color="#2990ed"/>
+      <stop offset=".44" stop-color="#4662eb"/><stop offset=".5" stop-color="#9ccfff"/>
+      <stop offset=".57" stop-color="#5746e1"/><stop offset=".94" stop-color="#3921a6"/><stop offset="1" stop-color="#966bff"/>
+    </linearGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="1.5" fill="#8799fa" opacity=".27"/>
+    </pattern>
+    <pattern id="traces" width="156" height="88" patternUnits="userSpaceOnUse">
+      <path d="M0 0 156 88M0 88 156 0" fill="none" stroke="#637dc2" stroke-opacity=".22"/>
+    </pattern>
+    <filter id="glow" x="-.5" y="-.5" width="2" height="2">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <clipPath id="frame"><rect width="1200" height="340" rx="24"/></clipPath>
+    <path id="tile" d="M-125-9 -18-68 Q0-78 18-68 L125-9 Q141 0 125 9 L18 68 Q0 78-18 68 L-125 9 Q-141 0-125-9Z"/>
+    <g id="plate">
+      <use xlink:href="#tile" fill="currentColor" filter="url(#glow)" opacity=".53"/>
+      <path d="M-133 0V14 Q-133 19-125 23 L-18 82 Q0 92 18 82 L125 23 Q133 19 133 14 V0Z" fill="url(#edge)" stroke="currentColor" stroke-width="1.5"/>
+      <use xlink:href="#tile" stroke="#ccefff" stroke-width="2"/>
+    </g>
+    <path id="wire" pathLength="100" d="M602 113h47q16 0 28 8l78 49H940l72 46q14 9 32 9h39"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="340" fill="url(#sky)"/>
+    <path fill="url(#dots)" d="M490 0h710v340H490z"/>
+    <path fill="url(#traces)" d="M680 0h520v340H680z"/>
+    <g fill="none" stroke-linecap="round">
+      <path stroke="#829fff" stroke-width="2" opacity=".44" d="M532 341 750 218M570 229h59l158-89M690 -6l130 75M1100 -4 970 70m-32 103 150-85h138M970 191l130-74h54M934 252l119 67h170M679 301l70-40"/>
+      <path stroke="#798bff" stroke-width="2" d="M562 271h59l192-109M893 124l147-83h113"/>
+      <use xlink:href="#wire" stroke="url(#ink)" stroke-width="4"/>
+      <use xlink:href="#wire" stroke="#d6fcff" stroke-width="5" stroke-dasharray="8 132" stroke-dashoffset="15" class="signal"/>
+    </g>
+    <g fill="#101837" stroke="url(#ink)" stroke-width="3">
+      <circle cx="563" cy="271" r="7"/><circle cx="1152" cy="41" r="7"/>
+      <circle cx="1154" cy="117" r="5"/><circle cx="570" cy="229" r="4"/>
+      <circle cx="602" cy="113" r="34"/><circle cx="1083" cy="225" r="34" stroke="#63f0d7"/>
+    </g>
+    <g fill="none" stroke-linecap="round" stroke-width="4">
+      <g stroke="#93dfff">
+        <path d="M593 103v18m0-2q0-8 9-8t9-8"/>
+        <circle cx="593" cy="99" r="4"/><circle cx="611" cy="99" r="4"/><circle cx="593" cy="126" r="4"/>
+      </g>
+      <path class="tick" d="m1069 225 10 10 18-21" stroke="#72fce1" stroke-linejoin="round" stroke-width="6"/>
+    </g>
+    <g transform="translate(845 222)">
+      <use xlink:href="#plate" color="#26dafe" fill="url(#glass)"/>
+      <use xlink:href="#tile" fill="#2bd7f9" opacity=".45"/>
+      <g transform="translate(0 -57)"><use xlink:href="#plate" color="#708dff" fill="url(#glass)"/></g>
+      <g transform="translate(0 -114)">
+        <g class="lid">
+          <use xlink:href="#plate" color="#9a81ff" fill="url(#face)"/>
+          <use xlink:href="#tile" transform="scale(.87)" fill="none" stroke="white" stroke-opacity=".35" stroke-width="2"/>
+          <path d="m-49-16 33 17-33 18M2 20h42" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="11"/>
+        </g>
+      </g>
+    </g>
+    <g font-family="system-ui, sans-serif">
+      <text x="62" y="184" font-size="127" font-weight="700" letter-spacing="-2.5" fill="#f7fbff">vi<tspan fill="url(#ink)">Stack</tspan></text>
+      <text x="69" y="246" font-size="39" font-weight="450" letter-spacing="-.4" fill="#dbe6ff">From ticket to draft PR</text>
+    </g>
+  </g>
+</svg>

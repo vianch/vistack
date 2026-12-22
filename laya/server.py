@@ -7,7 +7,6 @@ import sys
 from typing import TextIO
 
 from .engine import DecisionEngine
-from .schema import DecisionContext
 
 
 def serve(engine: DecisionEngine, stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:

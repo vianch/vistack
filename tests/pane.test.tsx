@@ -55,6 +55,7 @@ const band = (surface: (typeof SURFACES)[number]) => ({
   props: {
     bodyColumns: 60,
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 30,
     scroll: { bodyRows: 30, offset: 0 },

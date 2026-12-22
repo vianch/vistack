@@ -27,10 +27,11 @@ PR_FIELDS = ",".join(
         "latestReviews",
     )
 )
-THREADS_QUERY = """query($owner: String!, $repo: String!, $number: Int!) {
+THREADS_QUERY = """query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
-      reviewThreads(first: 100) {
+      reviewThreads(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
         nodes {
           isResolved
           comments(first: 1) { nodes { author { login } body path line } }
@@ -49,8 +50,11 @@ class QueryError(RuntimeError):
 
 
 def gh(args: Sequence[str], ok: frozenset[int] = OK) -> str:
-    completed = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
-    if completed.returncode not in ok:
+    try:
+        completed = subprocess.run(["gh", *args], capture_output=True, text=True, check=False, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise QueryError(f"gh {' '.join(args[:2])}: {type(exc).__name__}") from exc
+    if completed.returncode not in ok or (completed.returncode and not completed.stdout.strip()):
         detail = completed.stderr.strip() or f"exit {completed.returncode}"
         raise QueryError(f"gh {' '.join(args[:2])}: {detail}")
     return completed.stdout
@@ -72,51 +76,61 @@ def resolve_repo(run: Runner = gh) -> str:
     return value
 
 
-def read_snapshot(number: int, repo: str, run: Runner = gh) -> Snapshot:
+def _unresolved_threads(number: int, repo: str, run: Runner) -> tuple[Thread, ...]:
     owner, name = repo.split("/", 1)
-    pr = _json(run(["pr", "view", str(number), "--repo", repo, "--json", PR_FIELDS], OK), "gh pr view")
-    if not isinstance(pr, dict):
-        raise QueryError(f"gh pr view returned no data for #{number}")
-    checks = _json(
-        run(["pr", "checks", str(number), "--repo", repo, "--json", "name,bucket,link"], CHECKS_OK),
-        "gh pr checks",
-    ) or []
-    threads = _json(
-        run(
-            [
-                "api",
-                "graphql",
-                "-f",
-                f"query={THREADS_QUERY}",
-                "-F",
-                f"owner={owner}",
-                "-F",
-                f"repo={name}",
-                "-F",
-                f"number={number}",
-            ],
-            OK,
-        ),
-        "gh api graphql",
-    )
-    try:
-        nodes = threads["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"] if threads else []
-    except (KeyError, TypeError) as exc:
-        raise QueryError(f"review threads response is missing {exc}") from exc
+    args = [
+        "api", "graphql", "-f", f"query={THREADS_QUERY}", "-f", f"owner={owner}",
+        "-f", f"repo={name}", "-F", f"number={number}",
+    ]
+    seen = set()
+    cursor = None
     unresolved = []
-    for node in nodes:
-        if node.get("isResolved"):
-            continue
-        comments = (node.get("comments") or {}).get("nodes") or [{}]
-        first = comments[0]
-        unresolved.append(
-            Thread(
-                path=str(first.get("path") or ""),
-                line=first.get("line"),
-                author=str((first.get("author") or {}).get("login") or "unknown"),
-                body=str(first.get("body") or "")[:200],
-            )
-        )
+    while True:
+        fields = ["-f", f"cursor={cursor}"] if cursor else []
+        result = _json(run([*args, *fields], OK), "gh api graphql")
+        if not isinstance(result, dict) or result.get("errors"):
+            raise QueryError("incomplete review thread response")
+        try:
+            page = result["data"]["repository"]["pullRequest"]["reviewThreads"]
+            nodes, info = page["nodes"], page["pageInfo"]
+            if not isinstance(nodes, list) or not isinstance(info["hasNextPage"], bool):
+                raise QueryError("invalid review thread page")
+            for node in nodes:
+                if node["isResolved"] is True:
+                    continue
+                if node["isResolved"] is not False:
+                    raise QueryError("missing review thread status")
+                comments = (node.get("comments") or {}).get("nodes") or [{}]
+                first = comments[0] or {}
+                unresolved.append(Thread(
+                    path=str(first.get("path") or ""),
+                    line=first.get("line"),
+                    author=str((first.get("author") or {}).get("login") or "unknown"),
+                    body=str(first.get("body") or "")[:200],
+                ))
+            if not info["hasNextPage"]:
+                return tuple(unresolved)
+            cursor = info["endCursor"]
+        except (KeyError, TypeError, AttributeError) as exc:
+            raise QueryError("malformed review thread response") from exc
+        if not isinstance(cursor, str) or not cursor or cursor in seen:
+            raise QueryError("review thread pagination did not advance")
+        seen.add(cursor)
+
+
+def read_snapshot(number: int, repo: str, run: Runner = gh) -> Snapshot:
+    if len(repo.split("/")) != 2 or not all(repo.split("/")):
+        raise QueryError("expected repository in owner/name form")
+    pr = _json(run(["pr", "view", str(number), "--repo", repo, "--json", PR_FIELDS], OK), "gh pr view")
+    if not isinstance(pr, dict) or pr.get("number") != number or pr.get("state") not in ("OPEN", "MERGED", "CLOSED"):
+        raise QueryError(f"gh pr view returned incomplete data for #{number}")
+    output = run(["pr", "checks", str(number), "--repo", repo, "--json", "name,bucket,link"], CHECKS_OK)
+    checks = _json(output, "gh pr checks") if output.strip() else []
+    buckets = ("pass", "skipping", "fail", "cancel", "pending")
+    if not isinstance(checks, list) or any(
+        not isinstance(item, dict) or item.get("bucket") not in buckets for item in checks
+    ):
+        raise QueryError("invalid check status")
     return Snapshot(
         number=int(pr["number"]),
         url=str(pr.get("url") or ""),
@@ -132,5 +146,5 @@ def read_snapshot(number: int, repo: str, run: Runner = gh) -> Snapshot:
             Check(name=str(item.get("name") or ""), bucket=str(item.get("bucket") or ""), link=str(item.get("link") or ""))
             for item in checks
         ),
-        unresolved_threads=tuple(unresolved),
+        unresolved_threads=_unresolved_threads(number, repo, run),
     )

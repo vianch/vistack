@@ -481,7 +481,7 @@ def _with_output_tails(state: dict[str, Any], outputs: list[str | None], max_cha
 def state_for_laya(context: DecisionContext, *, max_chars: int = MAX_STATE_CHARS) -> dict[str, Any]:
     """Build a bounded state payload; avoid sending whole ledgers or secrets to the model."""
 
-    payload = _payload(context)
+    payload = redact(_payload(context))
     if _size(payload) <= max_chars:
         return payload
     # Shorten long strings first; the acceptance criteria and state flags drive the answer

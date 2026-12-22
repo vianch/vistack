@@ -28,7 +28,8 @@ repository to observe.
 
 - Pass `--port`, `--host`, `--flows`, `--pr-data`, or `--offline` through to the server when
   the user or project setup requires them.
-- Keep the observer on localhost unless the user explicitly requests another bind address.
+- Only `127.0.0.1`, `localhost` and `::1` are supported because the page shows project data.
+  Reuse the same host, port and repository for status and shutdown.
 - `on` must report the URL printed by the server. Do not open a browser automatically.
 - `off` and `status` are idempotent. A stale PID record may be removed by the server.
 - If the action is missing or unsupported, print the three supported actions and make no

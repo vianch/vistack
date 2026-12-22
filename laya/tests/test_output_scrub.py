@@ -8,7 +8,8 @@ import tempfile
 import unittest
 
 from laya.engine import DecisionEngine
-from laya.schema import OUTPUT_MAX_CHARS, Evidence, scrub_secrets, trim_output
+from laya.questions import state_for_laya
+from laya.schema import OUTPUT_MAX_CHARS, DecisionContext, Evidence, scrub_secrets, trim_output
 
 REDACTED = "[REDACTED]"
 GITHUB_TOKEN = "ghp_" + "a1B2c3D4e5" * 4
@@ -198,6 +199,35 @@ class TrimmedOutputTests(unittest.TestCase):
 
 
 class HistoryTests(unittest.TestCase):
+    def test_credential_flags_stay_boolean_without_leaking_credential_fields(self):
+        for missing in [False, True]:
+            state = {"credentials_missing": missing, "credentials_expired": False, "credentials": "sensitive"}
+            context = DecisionContext.from_dict({"decision_type": "runtime-progress", "current_state": state})
+            self.assertIs(context.current_state["credentials_missing"], missing)
+            self.assertIs(context.current_state["credentials_expired"], False)
+            self.assertEqual(context.current_state["credentials"], REDACTED)
+            result = DecisionEngine(backend="deterministic").decide(context)
+            self.assertEqual(result.outputs.get("fence") == 4, missing)
+
+    def test_structured_and_inline_secrets_are_removed_before_history_and_model_state(self):
+        context = {
+            "decision_type": "tier-selection",
+            "task": {"request": "Inspect " + GITHUB_TOKEN, "apiKey": "planted", "Authorization": "planted"},
+            "current_state": {"X-Api-Key": "planted", "passwd": "planted", "auth": "planted"},
+            "evidence": [{"ref": "run", "summary": "token=planted"}],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history"
+            engine = DecisionEngine(backend="deterministic", history_path=str(path))
+            engine.decide(context)
+            self.assertEqual(path.stat().st_mode & 0o077, 0)
+            self.assertTrue(engine.history.record_override("one", "retry", "api_key=planted"))
+            self.assertFalse(engine.history.record_override("one", "retry", "api_key=planted"))
+            payload = state_for_laya(DecisionContext.from_dict(context))
+            for text in [json.dumps(payload), path.read_text()]:
+                self.assertNotIn("planted", text)
+                self.assertNotIn(GITHUB_TOKEN, text)
+
     def test_history_rows_written_through_the_engine_carry_no_planted_secret(self):
         planted = (GITHUB_TOKEN, AWS_KEY, JWT, STRIPE_KEY, "hunter2", "s3cr3t", "MIIEowIBAAKCAQEAxyz")
         output = (

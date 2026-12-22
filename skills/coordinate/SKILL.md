@@ -5,9 +5,8 @@ description: "Dispatch per-role agents through a playbook, maintain resumable st
 
 # coordinate
 
-The dispatch layer moves a run between phases. It owns coordination state and evidence and
-never edits product code. The main session runs no work an owning role owns: code goes to
-the tier owner, QA and evidence to a background `qa-verifier` lane.
+Own state, dispatch and evidence. The coordinator never edits product code or performs a
+worker's job. Assign code to its tier owner and QA to a background `qa-verifier` lane.
 
 ## Host paths
 
@@ -30,34 +29,28 @@ blocker and do not dispatch.
 
 ## Monitor
 
-What the run is waiting on decides how the coordinator wakes.
+- Host-tracked work wakes on completion. Set one fallback heartbeat 20 to 30 minutes out
+  for missing events. Apply the stall rule then.
+- For external state, poll about every 5 minutes during CI or preview builds and every
+  20 to 30 minutes for reviewers.
+- On Claude Code use self-paced `/loop /vistack babysit <slug>` with those intervals.
+  Fall back to `/loop 10m /vistack babysit <slug>`. A headless session waits for completion
+  events itself and records `monitor.mechanism` as `headless-session`.
 
-| Waiting on | Wake |
+Read PRs once per pass with `python3 scripts/watch-pr.py --pr <n,…> --status-only`.
+Alternatively use one long-running watcher with `--interval <s> --timeout <s>` in place of
+`--status-only`. Its exit wakes the coordinator. Record it as the mechanism when the host
+lacks one. Never run two monitors or watchers. The watcher only reads GitHub.
+
+| Exit | Meaning |
 |---|---|
-| A host-tracked lane: a subagent or a background command | Its completion event, plus one fallback heartbeat 20 to 30 minutes out. Do not poll it on a short timer. |
-| External state the host cannot see: PR checks, CI, reviews, preview builds | A poll at the rate that state changes: about 5 minutes while checks run, 20 to 30 minutes while waiting on reviewers, or the `watch-pr.py` process below, whose exit is the event. |
+| 0 | Merge-ready or merged in watch mode. In status-only mode read the verdict. |
+| 2 / 3 / 4 | Conflicts / unresolved review threads / failing checks |
+| 5 / 6 | Timeout / changes requested or closed |
+| 7 / 8 / 64 | Query failure / no reviewer / invalid arguments |
 
-A lane that hangs or dies without an event surfaces at the heartbeat, under the stall rule.
-
-On Claude Code the monitor is the self-paced `/loop /vistack babysit <slug>`, each pass
-setting its next wake from the table; `/loop 10m /vistack babysit <slug>` is the fallback
-when self-pacing is unavailable.
-
-A headless scheduled run has no `/loop`: the session is its own monitor, waits on each lane's
-completion event, and records `monitor.mechanism` as `headless-session`.
-
-Every pass reads PR state with `scripts/watch-pr.py --status-only`. One long-running
-`python3 scripts/watch-pr.py --pr <n,…> --interval <s> --timeout <s>`, `--interval` at the
-poll rate, is the loop's external-state wake; on a host with none it is the monitor itself,
-recorded as `monitor.mechanism`. Exit codes: 0 merge-ready or merged, 2 conflicts, 3
-unresolved review threads, 4 failing checks, 5 timeout, 6 changes requested or closed, 7
-query failure, 8 no reviewer. It never runs beside a second `watch-pr.py` or monitor, never
-writes to GitHub, and never merges.
-
-The pass that finds every slice merge-ready or fenced stops the monitor, sets
-`monitor.status` to `stopped`, and records the terminal state. A pause stops it the same
-way and deletes the run's `auth.json` files (Exit). On pickup, the new coordinator reclaims
-the monitor; never start a second one to cover a stale first.
+On pause or when every slice is merge-ready or fenced, stop the monitor, set
+`monitor.status` to `stopped`, record terminal state and follow Exit. Reclaim on pickup.
 
 ## Setup, once per run
 
@@ -89,31 +82,23 @@ or `paused`. The full example, the `qa` lane fields, and the `monitor` fields ar
 ts	phase	slice	decision	reason	evidence	result
 ```
 
-Log playbook matches, prompt enhancements, skipped steps, dispatches, QA lane dispatches and
-supersessions, transitions, attempts, side fixes, monitor restarts, reconciliations, advisor
-consultations, tier escalations, pilot results, failure triage, plan deviations,
-verification results, and run reports. Evidence is a path, URL,
-SHA, command output, or artifact, never a paragraph.
-
-Use `decision: step-skipped` for every retained step that does not run. A decision without
-a ledger row did not happen.
+Log every decision and transition, including skips (`step-skipped`), attempts, dispatches,
+QA supersessions, side fixes, deviations, pilots, escalations, advisor calls, triage,
+monitor restarts, reconciliation, verification and reports. Use the vocabulary in
+`docs/guide/ledger-format.md`. Point to a path, URL, SHA, output or artifact.
 
 ## Dispatch rules
 
-- When the user asks for the other coding agent's input, or an independent opinion would
-  change the next action on a disputed design or blocker, use
-  `skills/coordinate/references/peer-consultation.md`. A consultation is advisory. Keep the
-  assigned owner and verification path for the slice.
-- One slice uses one worktree, one branch, and one owning agent.
-- Every write goes to the role that owns it, including a playbook step that names no owner:
-  code, tests, and contract files to the slice's tier owner, a blocker fix to `unblocker`,
-  an agent file to `agent-designer`, a page to `report-writer`, PR text to `pr-author`, and
-  QA evidence to a `qa-verifier` lane, crash evidence, the known list, and proof replays to
-  `crash-hunter`. The coordinator writes only the state file, the
-  ledger, the session record, a lane's `otp.txt`, and
-  `<state-root>/maintenance/dropped.jsonl` (the `maintenance` playbook appends a dropped
-  topic there at its step 8). On Codex the thread adopts the role instead, under the
-  router's Host adapter.
+- For a requested second opinion or one that could change a disputed design or blocker,
+  see `skills/coordinate/references/peer-consultation.md`. Ownership and checks stay fixed.
+- Assign one owner, worktree and branch per slice. Route even unnamed steps. Tier owners
+  handle code, tests and contracts. Use `unblocker` for blockers, `agent-designer` for agents,
+  `report-writer` for pages, `pr-author` for PR text, `qa-verifier` for QA evidence and
+  `crash-hunter` for crash evidence, known list and replays.
+- Write only the state file, ledger, session record, lane `otp.txt` and
+  `<state-root>/maintenance/dropped.jsonl` (maintenance step 8). On Codex adopt the owning
+  role before other writes per the router's Host adapter.
+
 - Dispatch each slice to its tier's owner: mechanical work (repetitive edits, basic
   utilities, unit tests, a change that follows a named pattern) to `implementer`, complex
   work (a changed data shape or public contract, a boundary crossing, concurrency, auth,
@@ -123,28 +108,24 @@ a ledger row did not happen.
   analyst's tier flags, or the blast radius the playbook recorded. An unclear tier is
   complex. A `tier-mismatch` report re-dispatches the same slice, worktree, and branch to
   `senior-implementer`; record `tier-escalated`.
-- Agent frontmatter holds each role's default model and effort. Before each dispatch, call
-  `model-selection` (`skills/laya-decision/SKILL.md`) with the role, the original request and
-  brief, `estimated_changed_lines`, the writable files, the acceptance criteria, the named
-  pattern, the tier flags, and the slice's `retries`. When `outputs.changed` is true, pass
-  `outputs.dispatch_model` and `outputs.dispatch_effort` as the Agent tool's `model` and
-  `effort`; otherwise pass neither, so the frontmatter applies. Decide a split answer yourself, and keep the default when
-  unsure, because a wrong step-down costs a retry that outspends the saving. A re-dispatch
-  after a stall or a failure raises `retries` first, so each retry climbs one rung. Write the
-  model that ran to the slice's `model`, and name the model, effort, and decision id in the
-  `dispatched` row's `reason`. With the hook off or unavailable, the frontmatter applies. On
-  Codex the thread runs one model, so skip the fork.
-- Call the fork layer at four more boundaries, each call and its context named in
-  `skills/laya-decision/SKILL.md`, Boundaries: `decomposition` once the slice plan exists,
-  `dispatch-readiness` before each `dispatched` row, `runtime-progress` at each monitor pass,
-  and `verification` before reporting merge-ready, passing for each acceptance criterion one
-  `evidence` entry whose `output` is the verification command's output captured after the
-  slice's last commit, with one `ref` per criterion. An `escalate` answer means a criterion
-  cannot be judged from output: ask a person. When an analyst map gives more than three file
-  pointers for one slice brief, call `file-selection` with each pointer described in
-  `task.file_summaries` (at most nine) and list the files in `outputs.ranking` order in the
-  brief. A `hold`, `block`, or `request-evidence` answer sends you back to the rule it advises
-  on; a failed call never blocks a dispatch.
+- Before dispatch call `model-selection` with role, original request, brief,
+  `estimated_changed_lines`, writable files, acceptance criteria, pattern, tier flags and
+  `retries`. Increment retries first after a stall or failure. On Codex skip this call.
+  For a sharp change (`outputs.changed`), pass `outputs.dispatch_model` and
+  `outputs.dispatch_effort` as `model` and `effort`. Decide split answers yourself.
+  Omit both overrides when unchanged, uncertain or unavailable to keep agent defaults.
+  Record the actual model in the slice and the model, effort and decision id in the
+  `dispatched` reason.
+- Use the Boundaries table in `skills/laya-decision/SKILL.md` once per decision. Reuse
+  the planner's `decomposition` id for the same plan. Call it if missing or the plan changed.
+  Check `dispatch-readiness` before each `dispatched` row and `runtime-progress` per monitor pass.
+  For more than three file pointers, rank up to nine described candidates via `file-selection`
+  and `outputs.ranking`. Keep required pointers even if unranked.
+- Before merge-ready call `verification` with a distinct evidence ref per criterion and
+  command output captured after the last commit. An `escalate` needs human judgment.
+  Recheck the governing rule on `hold`, `block` or `request-evidence`. A failed call never
+  supplies evidence or blocks dispatch.
+
 - Run the advisor `plan` checkpoint before the first wave and the `done` checkpoint before
   reporting merge-ready (`skills/advisor/SKILL.md`). Record `advisor-consulted` or
   `advisor-unavailable`.
@@ -158,29 +139,21 @@ a ledger row did not happen.
   pilot's first side effect (a commit, captured artifact, or check delta) proves the brief,
   and record `pilot-passed`. A pilot that fails gets its brief fixed before any other lane
   starts, so a brief defect costs one lane instead of the wave.
-- Write every brief in two parts. The role's static header comes first and stays identical
-  across dispatches of that role: the role, the pointer to
-  `skills/vistack/principles/index.md`, forbidden actions, the stall and flattened-returns
-  stop rules below, and report shape: every worker report ends with three labelled sections,
-  Facts (each with a `file:line` or command output), Decisions (what and why), and Open
-  questions. Slice fields come last: goal, writable files, files it
-  may not touch, context as `file:line` pointers, acceptance checks with exact verification
-  commands, and timebox. This order's reason is in
-  `skills/guard-the-context-window/SKILL.md`. Use `skills/prompt-enhancer/SKILL.md` when
-  the slice fields need restructuring. Reuse self-contained fields from the plan. The
-  coordinator reads those three sections before the next dispatch and
-  writes decisions to the ledger as it does today, because lanes that cannot see each other's
-  work repeat or contradict it.
-- A completion is a queue event. Drain it, update state, ledger, and session comment, then
-  dispatch the next eligible unit without waiting for a human.
-- A lane that reaches its expected runtime without a commit, captured artifact, check delta,
-  or report is stalled. Route it to `unblock` or replace it after the playbook's limit.
-- A lane whose last two iterations produced side effects but did not move the predicate
-  stops and reports instead of spending the rest of its timebox: its returns have flattened,
-  and the coordinator chooses the next approach. The stall rule covers a lane with no side
-  effect, so the two never apply to the same lane.
-- Two lanes serialized on the same file twice in one run go back to `slice-plan` to be
-  re-cut: the slice boundary is wrong, and every later wave pays for it.
+- Write a standalone brief in two parts per `skills/guard-the-context-window/SKILL.md`.
+  Keep the header identical for the role. Include role, `skills/vistack/principles/index.md`,
+  forbidden actions, stop rules and report format. Append only this slice's goal, allowed
+  and excluded files, `file:line` context, checks, exact commands and timebox. Reuse plan
+  fields. Use `skills/prompt-enhancer/SKILL.md` only for restructuring.
+- End each worker report with **Facts** (criterion, result, `file:line` or command evidence),
+  **Decisions** (choice and reason), **Open questions** (including unverified checks).
+  Keep full logs at their paths. Read these sections and log decisions before dispatching
+  dependent work. Pass on only relevant changes and evidence pointers.
+- Drain each completion in Transition order, then dispatch eligible work.
+- No commit, artifact, check delta or report by the expected runtime means a stall.
+  Route to `unblock` or replace the lane after the playbook limit. If two iterations produce
+  side effects without moving the predicate, stop for flattened returns and choose another
+  approach.
+- After serializing the same pair on the same file twice, re-cut via `slice-plan`.
 - A finished slice raises its PR immediately. Never batch.
 - Every PR is one concern, at most 500 changed lines excluding lockfiles and generated
   files, assigned to the configured reviewers, and left as a draft.

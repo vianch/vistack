@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from laya.engine import DecisionEngine
+from laya.feedback import fork_summary
 from laya.history import HistoryStore
 from laya.errors import LayaUnavailable
 
@@ -20,6 +21,25 @@ SPLIT_FORK = {"decision_type": "tier-selection", "task": {"request": "Update the
 
 
 class HistoryIndexTests(unittest.TestCase):
+    def test_streamed_history_skips_bad_rows_and_uses_the_latest_action(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.jsonl"
+            store = HistoryStore(path)
+            self.assertEqual(store.summary()["records"], 0)
+            path.write_bytes(b'{"kind":"decision","decision_id":"d","decision":{"action":"old"}}\n'
+                             b'invalid\nnull\n{"other":true}\n'
+                             b'{"kind":"decision","decision_id":"d","decision":{"action":"new","fork":"sharp"}}\n')
+            with patch.object(Path, "read_text", side_effect=AssertionError("bulk read")):
+                self.assertTrue(store.record_override("d", "stop", "reason"))
+                self.assertTrue(store.record_outcome("d", "complete"))
+                self.assertEqual(fork_summary(path)["sharp"], 1)
+                stats = store.summary()
+                self.assertEqual(stats["records"], 5)
+                self.assertEqual(stats["decisions"], 2)
+                self.assertEqual(stats["override_pairs"], {"new->stop": 1})
+                self.assertEqual(stats["outcome_counts"], {"complete": 1})
+                self.assertEqual(len(store.records()), 5)
+
     def test_generated_decision_skips_index_but_retry_still_deduplicates(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.jsonl"

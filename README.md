@@ -3,14 +3,14 @@
 <img width="1920" height="819" alt="vistack" src="https://github.com/user-attachments/assets/9835e9ba-0687-45a1-9de8-bb932d1a90f4" />
 
 
-The standing entry point for a unit of engineering work — an issue, a task, a bug, a
-feature, a refactor, a design implementation, an investigation. One entry point, one
-playbook, one role phase per slice, stopping at merge-ready.
+viStack routes engineering requests to one playbook, assigns work to roles and checks
+each acceptance criterion against evidence. It stops at merge-ready draft PRs. A person
+decides whether to merge.
 
-`vistack` is the identifier you install and invoke. **viStack** is what it is called in
-prose. Same thing. It runs on Claude Code, Codex, Grok Build, and OpenCode.
+Use `vistack` on Claude Code, Codex, Grok Build or OpenCode. Start with
+[usage](#usage) for examples or [verify a checkout](#verify-a-checkout) for development.
 
-**Version:** `0.40.0`
+**Version:** `0.40.1`
 
 **Contents:** [install](#install) · [usage](#usage) ·
 [QA evidence: screenshots and video](#qa-evidence-screenshots-and-video) ·
@@ -509,8 +509,9 @@ installation details.
 
 ### Workflow observer
 
-Run the local HTML observer to see coordinator state, agent lanes, skills, playbooks, ledger
-evidence, pull requests, and addressed or open review threads:
+The local observer shows run state, workers, ledger evidence and PR reviews. Run these
+commands at the plugin checkout. Add `--repo /absolute/project/path` to each command to
+observe a different project. Use `--offline` at startup to skip GitHub.
 
 ```bash
 node scripts/visualizer-server.mjs --enable
@@ -518,7 +519,8 @@ open http://127.0.0.1:47319
 ```
 
 Use `node scripts/visualizer-server.mjs --status` and `--disable` to control the detached
-server. The page's `LIVE SYNC` toggle pauses polling without stopping it. See
+server. Open the printed loopback URL directly. The observer rejects foreign origins
+and non-loopback binds. The page's `LIVE SYNC` toggle pauses polling. See
 [`docs/guide/visualizer.md`](docs/guide/visualizer.md) for data sources and offline fixtures.
 The lifecycle skill provides the same controls through `vistack:visualizer on`, `off`, and
 `status`.
@@ -852,6 +854,31 @@ disagree, and reconciliation is the step that decides which is true. Column sema
 [`docs/guide/ledger-format.md`](docs/guide/ledger-format.md).
 
 ---
+
+## Verify a checkout
+
+Run `scripts/verify.sh` with Node, Python 3 and a shell that can start local test servers
+and inspect child processes. For deck checks, use a Claude CLI that lists `plugin test`
+in `claude plugin --help`. If you have two versions, check `type -a claude` and put the
+compatible directory first on `PATH`. Set `QA_VIDEO_PLAYWRIGHT` to a local Playwright
+package with its matching Chromium build to include the browser tests.
+
+For a focused check before the full suite, run
+
+```sh
+node scripts/check-playbooks.mjs --prompt-cost
+python3 scripts/evaluate-laya.py --backend deterministic --check
+```
+
+The first command checks routes, references and skill and agent names. It lists estimated
+tokens per contract, largest first. The second checks labelled decisions without calling
+a hosted model. See [writing contracts](docs/guide/writing-contracts.md) for the distinction
+between decision tests and prompt evaluation.
+
+Verification compares the checkout with an installed Claude marketplace copy when present.
+An installation mismatch means a new session may load different files. Inspect the diff
+before using `scripts/sync-installed.sh`. It backs up the installation and refuses to delete
+installed-only files by default.
 
 ## update guide
 

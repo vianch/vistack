@@ -106,7 +106,7 @@ ACTIONS_BY_TYPE = {
 
 TIER_ROLES = {"mechanical": "implementer", "complex": "senior-implementer"}
 
-_SENSITIVE_KEY = re.compile(r"(token|secret|password|cookie|credential|private.?key)", re.I)
+_SENSITIVE_KEY = re.compile(r"(token|secret|password|cookie|credential|private.?key|passwd|api[_-]?key|authorization|(?<![a-z])auth(?![a-z]))", re.I)
 
 
 def utc_now() -> str:
@@ -117,12 +117,20 @@ def redact(value: Any, *, max_string: int = 2400) -> Any:
     """Return a JSON-safe copy with common credential fields removed."""
 
     if isinstance(value, Mapping):
-        return {
-            str(key): "[REDACTED]" if _SENSITIVE_KEY.search(str(key)) else redact(item, max_string=max_string)
-            for key, item in value.items()
-        }
+        result = {}
+        for key, item in value.items():
+            name = str(key)
+            if name in ("credentials_missing", "credentials_expired") and isinstance(item, bool):
+                result[name] = item
+            elif _SENSITIVE_KEY.search(name):
+                result[name] = "[REDACTED]"
+            else:
+                result[name] = redact(item, max_string=max_string)
+        return result
     if isinstance(value, (list, tuple)):
         return [redact(item, max_string=max_string) for item in value]
+    if isinstance(value, str):
+        value = scrub_secrets(value)
     if isinstance(value, str) and len(value) > max_string:
         return value[:max_string] + "...[truncated]"
     if isinstance(value, (str, int, float, bool)) or value is None:
@@ -141,9 +149,7 @@ TRIMMED = "...[earlier output trimmed]\n"
 # and to the history file. Key names are not enough there, so the text itself is scrubbed. Long
 # hex strings (git SHAs, checksums) are left alone: they are not secrets, and only a sensitive
 # key in front of one, ``secret=<hex>``, blanks it.
-_SECRET_KEY = (
-    rf"[\w-]*(?:{_SENSITIVE_KEY.pattern}|passwd|api[_-]?key|authorization|(?<![a-z])auth(?![a-z]))[\w-]*"
-)
+_SECRET_KEY = rf"(?<![\w-])[\w-]*{_SENSITIVE_KEY.pattern}[\w-]*"
 _SECRET_PATTERNS = (
     (
         re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)"),
@@ -202,6 +208,8 @@ def _blank_value(match: re.Match[str]) -> str:
 def scrub_secrets(text: str) -> str:
     """Replace secret-shaped substrings in command output with ``[REDACTED]``."""
 
+    if len(text) < 5:
+        return text
     for pattern, replacement in _SECRET_PATTERNS:
         text = pattern.sub(replacement or _blank_value, text)
     return text

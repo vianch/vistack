@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timezone
 import fcntl
 import json
 import os
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 from .schema import Decision, DecisionContext, redact, utc_now
 
@@ -27,23 +26,23 @@ class HistoryStore:
         self._offset = 0
         self._identity: tuple[int, int] | None = None
 
-    def _records(self) -> list[dict[str, Any]]:
-        if not self.path.exists():
-            return []
-        records: list[dict[str, Any]] = []
-        for line in self.path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            try:
-                value = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(value, dict):
-                records.append(value)
-        return records
+    def iter_records(self) -> Iterator[dict[str, Any]]:
+        """Yield valid JSON objects without retaining earlier rows or their contexts."""
+        try:
+            stream = self.path.open(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            return
+        with stream:
+            for line in stream:
+                try:
+                    value = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(value, dict):
+                    yield value
 
     def records(self) -> list[dict[str, Any]]:
-        return self._records()
+        return list(self.iter_records())
 
     def _index_new_lines(self, stream: Any) -> None:
         info = os.fstat(stream.fileno())
@@ -54,28 +53,29 @@ class HistoryStore:
             self._offset = 0
             self._identity = identity
         stream.seek(self._offset)
-        chunk = stream.read()
-        complete = chunk.rfind(b"\n") + 1
-        for line in chunk[:complete].splitlines():
+        for line in stream:
+            if not line.endswith(b"\n"):
+                break
+            self._offset += len(line)
             try:
                 value = json.loads(line)
             except (json.JSONDecodeError, UnicodeDecodeError):
                 continue
             if isinstance(value, dict) and value.get("event_id"):
                 self._ids.add(str(value["event_id"]))
-        self._offset += complete
 
     def _append(self, event: Mapping[str, Any], *, deduplicate: bool = True) -> bool:
+        event = redact(event)
         event_id = event.get("event_id")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("ab+") as stream:
+        with open(self.path, "ab+", opener=lambda path, flags: os.open(path, flags, 0o600)) as stream:
             fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
             try:
                 if deduplicate:
                     self._index_new_lines(stream)
                     if event_id and str(event_id) in self._ids:
                         return False
-                encoded = (json.dumps(redact(dict(event)), sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+                encoded = (json.dumps(event, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
                 end = stream.seek(0, os.SEEK_END)
                 if end:
                     # A crash can leave a final line without its newline. Terminate it so
@@ -119,10 +119,9 @@ class HistoryStore:
         recommended_action: str | None = None,
     ) -> bool:
         if recommended_action is None:
-            for record in reversed(self._records()):
+            for record in self.iter_records():
                 if record.get("kind") == "decision" and record.get("decision_id") == decision_id:
                     recommended_action = record.get("decision", {}).get("action")
-                    break
         return self._append(
             {
                 "event_id": f"override:{decision_id}:{human_action}:{reason}",
@@ -150,28 +149,32 @@ class HistoryStore:
         )
 
     def summary(self) -> dict[str, Any]:
-        records = self._records()
-        decisions = [item for item in records if item.get("kind") == "decision"]
-        overrides = [item for item in records if item.get("kind") == "human-override"]
-        outcomes = [item for item in records if item.get("kind") == "outcome"]
+        records = 0
+        kinds = Counter()
+        backends, types, actions = Counter(), Counter(), Counter()
+        pairs, outcomes = Counter(), Counter()
+        for row in self.iter_records():
+            records += 1
+            kind = row.get("kind")
+            kinds[kind] += 1
+            if kind == "decision":
+                decision = row.get("decision", {})
+                backends[decision.get("backend")] += 1
+                types[decision.get("decision_type")] += 1
+                actions[decision.get("action")] += 1
+            elif kind == "human-override":
+                pairs[f"{row.get('recommended_action')}->{row.get('human_action')}"] += 1
+            elif kind == "outcome":
+                outcomes[row.get("outcome")] += 1
         return {
             "path": str(self.path),
-            "records": len(records),
-            "decisions": len(decisions),
-            "overrides": len(overrides),
-            "outcomes": len(outcomes),
-            "backend_counts": dict(Counter(item.get("decision", {}).get("backend") for item in decisions)),
-            "decision_type_counts": dict(Counter(item.get("decision", {}).get("decision_type") for item in decisions)),
-            "action_counts": dict(Counter(item.get("decision", {}).get("action") for item in decisions)),
-            "override_pairs": dict(
-                Counter(
-                    f"{item.get('recommended_action')}->{item.get('human_action')}"
-                    for item in overrides
-                )
-            ),
-            "outcome_counts": dict(Counter(item.get("outcome") for item in outcomes)),
+            "records": records,
+            "decisions": kinds["decision"],
+            "overrides": kinds["human-override"],
+            "outcomes": kinds["outcome"],
+            "backend_counts": dict(backends),
+            "decision_type_counts": dict(types),
+            "action_counts": dict(actions),
+            "override_pairs": dict(pairs),
+            "outcome_counts": dict(outcomes),
         }
-
-
-def now_for_tests() -> str:
-    return datetime.now(timezone.utc).isoformat()

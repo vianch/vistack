@@ -118,10 +118,16 @@ the step.
 
 ## Verify a change
 
-1. Run `node scripts/check-playbooks.mjs`. It checks frontmatter, name and directory
+1. Run `node scripts/check-playbooks.mjs --prompt-cost`. It checks skill and agent frontmatter, name and path
    agreement, route coverage, contiguous step numbers, long dashes and curly quotes in
    playbooks, and that every backticked `skills/`, `docs/`, or `agents/` path exists.
-2. Run `python3 -m unittest discover -t .` when Python changed.
+   It fails above 5,000 estimated tokens per skill or agent. Estimates use the token
+   guard's UTF-8 byte count divided by four, rounded up. Compare the sum for the same
+   dispatch before and after, including any required references. A smaller file that
+   loads an equally large reference saves no input.
+2. Run `python3 -m unittest discover -t .` when Python changed. Check policy decisions with
+   `python3 scripts/evaluate-laya.py --backend deterministic --check`. These fixtures
+   exercise the Python engine. They cannot measure how a host follows Markdown.
 3. When the change edits a skill description or a route row, measure trigger or route
    accuracy before and after, as step 8 of `skills/vistack/playbooks/authoring-skill.md`
    describes.

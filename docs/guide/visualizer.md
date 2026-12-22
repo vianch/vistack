@@ -17,9 +17,14 @@ node scripts/visualizer-server.mjs --status
 node scripts/visualizer-server.mjs --disable
 ```
 
-The default URL is `http://127.0.0.1:47319`. The server binds to localhost only. `--enable`
-starts a detached server and records its PID outside the repository. `--disable` stops that
-server. `--status` reports whether it is enabled and removes a stale PID record.
+Use the printed URL, normally `http://127.0.0.1:47319`. Bind to `127.0.0.1`, `localhost`
+(normalized to IPv4) or `::1`. Supply the same `--repo`, `--host` and `--port` on each
+command. The page checks Host and browser Origin. Local processes can still read the
+snapshot, so keep private material out of objectives, fixtures and ledger entries.
+
+`--enable` records the detached process and a shutdown key in a private temporary file.
+`--status` reports the PID and clears a dead process record. `--disable` requests shutdown
+of that instance. Stop a pre-upgrade server with its own dashboard before restarting.
 
 Run it in the foreground while debugging:
 
@@ -27,8 +32,8 @@ Run it in the foreground while debugging:
 node scripts/visualizer-server.mjs --serve --port 47319
 ```
 
-The HTML can also be opened directly at `visualizer/index.html`. That enables the static view,
-but it cannot load live state through the API until the local server is running. Inside the page,
+Opening `visualizer/index.html` as a file gives a static view. Use the server URL for live
+updates. Inside the page,
 `HTML VIEW: ON/OFF` hides or shows the dashboard without stopping the server. `LIVE SYNC: ON/OFF`
 pauses or resumes polling without stopping the server. `STOP SERVER` disables the active server
 from the page.
@@ -40,11 +45,20 @@ The server reads these sources from the observed repository:
 - `.claude/state/*.json` and `.codex/vistack/state/*.json` for runs and agent ownership
 - matching `.tsv` files for the decision ledger
 - `skills/*/SKILL.md` and `skills/vistack/playbooks/*.md` for the local inventory
-- the newest workflow `flows.json` under `~/.claude/workflow-docs/projects`, when available
+- `flows.json` in the repository, then the matching folder under
+  `~/.claude/workflow-docs/projects` (project name plus the first eight SHA-1 hex digits
+  of its canonical path). An explicit `--flows` takes precedence.
 - GitHub pull requests and review threads through the authenticated `gh` CLI
 
-The observer never requires GitHub access to start. If `gh` is unavailable, the PR panel shows
-the source error and the rest of the page remains live.
+The observer skips linked state directories and files. It returns display fields from run
+state, excluding the raw request and session IDs. Every five seconds the page asks for the
+newest 40 ledger entries and the total count. Unchanged ledgers reuse their cached rows.
+
+Concurrent requests share one refresh. Every 15 seconds at most, one GitHub query reads
+the latest 30 PRs with up to 100 threads each. A longer thread list shows as unavailable.
+The dashboard is a summary. For readiness, `python3 scripts/watch-pr.py --pr 42 --status-only`
+follows all review pages and prints a verdict. Inspect that verdict even on exit 0.
+If GitHub is unavailable the rest of the page still works.
 
 To use a known workflow graph or an offline PR fixture explicitly:
 

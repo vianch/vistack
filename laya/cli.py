@@ -9,7 +9,7 @@ import sys
 
 from .engine import BACKENDS, CONSULT_MODES, FALLBACKS, DecisionEngine
 from .config import Settings, default_history_path, read_settings, resolve_config_path, write_enabled
-from .feedback import analyze, fork_summary, proposals
+from .feedback import feedback, fork_summary
 from .history import HistoryStore
 from .ollama_models import OLLAMA_MODELS, describe, supported_ollama_model, unsupported_reason
 from .schema import DECISION_TYPES, OPEN_ACTION_TYPES
@@ -357,7 +357,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "feedback":
         print(
             json.dumps(
-                {"summary": analyze(history), "proposals": proposals(history, minimum_repeats=args.minimum_repeats)},
+                feedback(history, minimum_repeats=args.minimum_repeats),
                 indent=2,
                 sort_keys=True,
             )

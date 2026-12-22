@@ -4,13 +4,19 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { countTokens } from "../skills/token-guard/scripts/token-guard.mjs";
+
 const scriptDirectory = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const repositoryRoot = resolve(scriptDirectory, "..");
 const skillsRoot = join(repositoryRoot, "skills");
 const routerPath = join(skillsRoot, "vistack", "SKILL.md");
 const errors = [];
 
-const read = async (path) => readFile(path, "utf8");
+const contents = new Map();
+const read = async (path) => {
+  if (!contents.has(path)) contents.set(path, await readFile(path, "utf8"));
+  return contents.get(path);
+};
 const display = (path) => relative(repositoryRoot, path);
 const fail = (path, message) => errors.push(`${display(path)}: ${message}`);
 
@@ -36,21 +42,28 @@ const frontmatter = (content, path) => {
   return fields;
 };
 
-const skillDirectories = await readdir(skillsRoot, { withFileTypes: true });
-for (const entry of skillDirectories) {
-  if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-  const path = join(skillsRoot, entry.name, "SKILL.md");
+const contracts = new Map();
+async function checkContract(path, name) {
+  let content;
   try {
-    const fields = frontmatter(await read(path), path);
-    if (!fields) continue;
-    if (!validName.test(entry.name)) fail(path, `directory name is invalid: ${entry.name}`);
-    if (fields.get("name") !== entry.name) {
-      fail(path, `frontmatter name does not match directory: ${fields.get("name")}`);
-    }
+    content = await read(path);
   } catch {
-    fail(path, "missing SKILL.md");
+    fail(path, "missing or unreadable contract");
+    return;
   }
+  const fields = frontmatter(content, path);
+  if (!fields) return;
+  if (!validName.test(name) || fields.get("name") !== name) fail(path, "frontmatter name must match the kebab-case file or directory name");
+  const tokens = countTokens(Buffer.from(content));
+  if (tokens > 5000) fail(path, `about ${tokens} tokens, move optional detail to references to stay within 5,000`);
+  contracts.set(display(path), tokens);
 }
+
+const skills = (await readdir(skillsRoot, { withFileTypes: true })).filter(entry => entry.isDirectory() && !entry.name.startsWith("."));
+for (const { name } of skills) await checkContract(join(skillsRoot, name, "SKILL.md"), name);
+const agentsRoot = join(repositoryRoot, "agents");
+const agents = (await readdir(agentsRoot)).filter(name => name.endsWith(".md"));
+for (const name of agents) await checkContract(join(agentsRoot, name), name.slice(0, -3));
 
 const playbooksDirectory = join(skillsRoot, "vistack", "playbooks");
 const playbookEntries = await readdir(playbooksDirectory, { withFileTypes: true });
@@ -75,6 +88,7 @@ for (const entry of playbookEntries) {
 
 const router = await read(routerPath);
 const routes = [...router.matchAll(/^\| `([a-z0-9-]+)` \|/gm)].map((match) => match[1]);
+if (new Set(routes).size !== routes.length) fail(routerPath, "duplicate playbook route");
 for (const name of routes) {
   if (!playbookNames.has(name)) fail(routerPath, `route has no playbook: ${name}`);
 }
@@ -82,20 +96,20 @@ for (const name of playbookNames) {
   if (!routes.includes(name)) fail(routerPath, `playbook is not routed: ${name}`);
 }
 
-const pathReferences = new Set();
+const pathReferences = new Map();
 for (const root of [join(repositoryRoot, "skills"), join(repositoryRoot, "docs"), join(repositoryRoot, "agents")]) {
   const files = await walk(root);
   for (const path of files) {
     const content = await read(path);
     for (const match of content.matchAll(/`((?:skills|docs|agents)\/[a-zA-Z0-9_./-]+)`/g)) {
-      pathReferences.add(match[1]);
+      pathReferences.set(match[1], path);
     }
   }
 }
-for (const reference of pathReferences) {
+for (const [reference, source] of pathReferences) {
   if (reference.endsWith("/")) continue;
   const path = join(repositoryRoot, reference);
-  if (!await exists(path)) fail(routerPath, `referenced path does not exist: ${reference}`);
+  if (!await exists(path)) fail(source, `referenced path does not exist: ${reference}`);
 }
 
 // Lints for mistakes agents repeated in this repo. Each error names the fix. An exception goes
@@ -226,7 +240,10 @@ if (errors.length > 0) {
   for (const error of errors) console.error(`FAIL ${error}`);
   process.exitCode = 1;
 } else {
-  console.log(`PASS ${playbookNames.size} playbooks and ${skillDirectories.filter((entry) => entry.isDirectory()).length} skills`);
+  console.log(`PASS ${playbookNames.size} playbooks / ${skills.length} skills / ${agents.length} agents`);
+  if (process.argv.includes("--prompt-cost")) {
+    for (const [path, tokens] of [...contracts].sort((a, b) => b[1] - a[1])) console.log(`${tokens}\t${path}`);
+  }
 }
 
 async function exists(path) {

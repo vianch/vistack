@@ -5,10 +5,23 @@ import unittest
 from pathlib import Path
 
 from laya.engine import DecisionEngine
-from laya.feedback import analyze, proposals
+from laya.feedback import analyze, feedback, proposals
 
 
 class FeedbackTests(unittest.TestCase):
+    def test_override_before_decision_and_outcome_use_the_same_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.jsonl"
+            path.write_text(
+                '{"kind":"human-override","decision_id":"d","human_action":"pause"}\n'
+                '{"kind":"outcome","outcome":"done"}\n'
+                '{"kind":"decision","decision_id":"d","decision":{"decision_type":"runtime-progress","action":"continue"}}\n'
+            )
+            report = feedback(path, minimum_repeats=1)
+            self.assertEqual(report["summary"]["overrides_by_type"], {"runtime-progress": {"pause": 1}})
+            self.assertEqual(report["summary"]["outcomes"], {"done": 1})
+            self.assertEqual(report["proposals"][0]["recommended_action"], "continue")
+
     def test_repeated_overrides_produce_reviewable_proposal(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.jsonl"

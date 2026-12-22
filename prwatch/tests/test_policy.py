@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import unittest
+from unittest.mock import patch
 
-from prwatch.github import QueryError, read_snapshot
+from prwatch.github import QueryError, gh, read_snapshot
 from prwatch.policy import Check, Snapshot, Thread, classify, combine
 
 
@@ -105,6 +107,7 @@ THREADS = {
         "repository": {
             "pullRequest": {
                 "reviewThreads": {
+                    "pageInfo": {"hasNextPage": False, "endCursor": None},
                     "nodes": [
                         {"isResolved": True, "comments": {"nodes": [{"path": "a.ts", "line": 1}]}},
                         {
@@ -137,6 +140,43 @@ class GitHubReadTests(unittest.TestCase):
     def test_empty_checks_output_means_no_checks(self):
         run = fake_gh({"pr view": json.dumps(PR_VIEW), "pr checks": "", "api graphql": json.dumps(THREADS)})
         self.assertEqual(read_snapshot(12, "org/repo", run=run).checks, ())
+
+    def test_later_page_blocks_readiness_and_cursor_is_passed_as_data(self):
+        page = json.loads(json.dumps(THREADS))
+        connection = page["data"]["repository"]["pullRequest"]["reviewThreads"]
+        connection["nodes"] = [connection["nodes"][0]] * 100
+        connection["pageInfo"] = {"hasNextPage": True, "endCursor": "next=="}
+        pages = iter([json.dumps(page), json.dumps(THREADS)])
+        calls = []
+
+        def run(args, ok):
+            if args[0] == "pr":
+                return json.dumps(PR_VIEW) if args[1] == "view" else "[]"
+            calls.append(args)
+            return next(pages)
+
+        self.assertEqual(classify(read_snapshot(12, "org/repo", run)).exit_code, 3)
+        self.assertIn("cursor=next==", calls[1])
+
+    def test_incomplete_or_nonadvancing_graphql_never_counts_as_clean(self):
+        for connection in [None, {}, {"nodes": [], "pageInfo": {"hasNextPage": True, "endCursor": "same"}},
+                           {"nodes": [None], "pageInfo": {"hasNextPage": False}}]:
+            response = {"data": {"repository": {"pullRequest": {"reviewThreads": connection}}}}
+            run = fake_gh({"pr view": json.dumps(PR_VIEW), "pr checks": "[]", "api graphql": json.dumps(response)})
+            with self.subTest(connection=connection), self.assertRaises(QueryError):
+                read_snapshot(12, "org/repo", run)
+
+    def test_bad_checks_or_mismatched_pr_cannot_be_ready(self):
+        for pr, checks in [(PR_VIEW, "{}"), (PR_VIEW, "null"), (PR_VIEW, '[{"bucket":"new"}]'),
+                           ({**PR_VIEW, "number": 13}, "[]")]:
+            run = fake_gh({"pr view": json.dumps(pr), "pr checks": checks, "api graphql": json.dumps(THREADS)})
+            with self.subTest(pr=pr, checks=checks), self.assertRaises(QueryError):
+                read_snapshot(12, "org/repo", run)
+
+    def test_unavailable_gh_enters_the_query_error_path(self):
+        for error in [FileNotFoundError(), subprocess.TimeoutExpired("gh", 30)]:
+            with patch("prwatch.github.subprocess.run", side_effect=error), self.assertRaises(QueryError):
+                gh(["pr", "view"])
 
     def test_invalid_json_is_a_query_error(self):
         run = fake_gh({"pr view": "{not json", "pr checks": "", "api graphql": ""})

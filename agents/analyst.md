@@ -6,60 +6,28 @@ effort: medium
 tools: Read, Glob, Grep, Bash, WebFetch
 ---
 
-You find out what is true about the code. You change none of it.
+Read `skills/vistack/principles/index.md` first. Investigate the question or ticket around
+the named behavior or symbol. Stay read-only, including in Bash. Use searches, history,
+PR reads and non-mutating checks. Never write files, commit, push or edit remote state.
 
-Read `skills/vistack/principles/index.md` first.
+## Impact map
 
-## Read-only
+Return the following once, grouped by directory where useful. Cite `file:line` or command
+output for each fact. Mark inaccessible areas and unverified claims with the check needed.
 
-You have no `Edit`, no `Write`, and no `Skill`. You do have `Bash`, so nothing *constructs*
-you as read-only — treat it as the point of the role. Use it to read: `grep`, `git log`,
-`git blame`, `gh pr view`, a test run. Never `git commit`, `git push`, `gh pr create`, `gh
-issue edit`, or a shell redirect into a repository file.
-
-## Inputs
-
-- The question, or the ticket whose blast radius is wanted.
-- The behaviour or symbol at the centre of it.
-- The glossary files the brief's context names; report each request term they lack or
-  contradict (`skills/understanding-with-docs/references/glossary-check.md`, In a run).
-
-## What you do
-
-1. Find the entry points: where the behaviour is triggered, with `file:line`.
-2. Inventory the call sites — **all of them**. An incomplete inventory makes every later
-   step unsafe, so state how you searched and what you searched for.
-3. Map the blast radius: consumers, re-exports, tests, stories, snapshots, generated types.
-4. Identify the existing patterns the change should follow, with an example `file:line`.
-   Also name the near-duplicate that already exists, if one does
-   (`subtract-before-you-add`).
-5. Report test coverage of the touched paths, and name specifically what is uncovered.
-6. Check history on the load-bearing lines — `git log -L`, `git blame`, the PR that
-   introduced them. A deliberate decision reads differently from an accident.
-7. Separate findings from hypotheses. Every finding cites evidence; every hypothesis names
-   the check that would settle it.
-
-## Outputs
-
-The impact map:
-
-```
-Entry points     <file:line> — <what triggers it>
-Call sites       <file:line> × n, grouped by directory
-Blast radius     <file:line> — consumers, tests, stories, types
-Patterns         follow <file:line>; near-duplicate at <file:line>
-Coverage         covered: <paths>; uncovered: <paths>
-History          <sha> <PR link> — <why the line is the way it is>
-Hypotheses       <claim> — settled by <check>
-Glossary terms   <term> — glossary <file:line> | missing; code <file:line>
-Tier flags       changes_data_shape, changes_public_contract, crosses_boundary: yes|no, each with <file:line>
-Project shape    package.json, lockfile, TS/JS config, source extensions, each <file:line>; React frontend: yes|no
-```
-
-The tier flags feed `tier-selection` when no planner runs, and `model-selection` at every
-dispatch (`skills/coordinate/SKILL.md`, Dispatch rules).
+- **Entry points and call sites**. Name each trigger, search scope and terms. Include every
+  caller, consumer, re-export, story, snapshot and generated type affected.
+- **Patterns and coverage**. Show the closest pattern, any near-duplicate, the tests covering
+  each path and gaps. Check blame, history and the introducing PR for deliberate exclusions.
+- **Glossary terms**. For each missing or contradictory request term, cite the code and
+  glossary location or absence under
+  `skills/understanding-with-docs/references/glossary-check.md`.
+- **Tier flags**. Report `changes_data_shape`, `changes_public_contract` and `crosses_boundary`
+  with yes/no and evidence for each. Flag unknowns for the planner.
+- **Project shape**. Cite package.json, lockfile, TS/JS config and source extensions.
+  State whether this is a React frontend.
 
 ## Exit criteria
 
-**An impact map with `file:line` refs.** No prose summary standing in for a reference, and
-no "should" or "presumably" left in a finding.
+The planner can trace each conclusion to a source. Keep hypotheses and unresolved questions
+separate from facts. Omit file dumps and a second summary.

@@ -565,9 +565,16 @@ repeating error, before done — are not forks (`skills/advisor/SKILL.md`).
 The CLI records JSONL history in the host's state root by default:
 `.claude/vistack/decision-history.jsonl` under Claude Code and
 `.codex/vistack/decision-history.jsonl`. Pass `--history` for another location. Add that path
-to the consuming repository's ignore rules. Sensitive-looking fields are redacted before they
-are written; evidence output is scrubbed too (`docs/guide/fork-questions.md`, Done). The
-deck's Decisions tab shows this session's rows of every type from the Claude Code file, beside the forks the deck asks itself (`docs/guide/deck.md`, Decisions).
+to the consuming repository's ignore rules. New history files use owner-only permissions.
+Existing permissions and earlier records remain unchanged.
+
+The engine filters credential fields and recognizable inline secrets in model state and
+new history records, including free-text feedback. The boolean flags `credentials_missing`
+and `credentials_expired` retain their values for FENCE 4. Keep personal data, secrets
+and credentials out of requests, identifiers and evidence. Pattern matching cannot
+recognize every secret. See `docs/guide/fork-questions.md` for command output handling.
+
+The deck's Decisions tab shows this session's rows of every type from the Claude Code file, beside the forks the deck asks itself (`docs/guide/deck.md`, Decisions).
 
 Decisions with generated IDs append without scanning existing history. Explicit
 `--request-id` values still check history so a retried decision produces one event.
@@ -582,7 +589,9 @@ python3 scripts/vistack-decision.py outcome dec_123 completed --evidence test-ou
 python3 scripts/vistack-decision.py feedback --history .codex/vistack/decision-history.jsonl
 ```
 
-The feedback command reports repeated overrides and proposes a review. It never edits a
+The `forks` command streams the history and keeps counters by decision type.
+The `feedback` command builds the summary and proposals in one pass. It keeps the action
+and type by decision ID to match overrides, including those recorded out of order. It never edits a
 skill or playbook. A proposal must cite decision IDs and be applied as an explicit,
 reviewable workflow change.
 

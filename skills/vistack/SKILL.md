@@ -5,37 +5,33 @@ description: "Standing entry point for engineering work. Canonical name: vistack
 
 # viStack
 
-The router chooses the contract. The playbook owns the steps. The coordinator owns state,
-dispatch, and evidence. The owning role does the work.
-
-Every path in this plugin is relative to its root. External text follows the External naming boundary in
-`skills/vistack/principles/index.md`.
+Choose one playbook. Its steps govern execution. All paths resolve relative to the plugin
+root. Apply the external naming boundary in `skills/vistack/principles/index.md`.
 
 ## Step 0. Sticky mode
 
-Once this skill starts, every later turn stays inside the open playbook.
+Keep the open playbook until `new task`. Handle these requests without re-matching, even
+on the first turn when applicable. Resume the same step afterward, or return to idle.
 
 | User input | Action |
 |---|---|
-| `babysit <slug>` or a monitor wake | Run one babysit pass, then return to the open playbook. Do not re-match. |
-| `usage` or `usage: <topic>` during an open run | Run `skills/vistack/playbooks/usage.md` in the current thread, then resume the current step. Do not re-match. |
-| A request for a report, chart, diagram, flow, architecture view, or other page about the open run | Run `skills/html-report/SKILL.md` against the run's state and ledger, then return to the open playbook. Do not re-match. |
-| A request to review, comment on, or give feedback on someone else's PR by URL | Run `skills/review-pr/SKILL.md`, then return to the open playbook, or to idle when none is open. Do not re-match. |
-| A how, why, teach, or recall question that needs only an answer in the thread, including what a term means or a read-only glossary check, or a request to grill a plan without writing docs | Run `skills/understanding/SKILL.md`, then return to the open playbook, or to idle when none is open. Do not re-match. |
-| A request to build or update the glossary or vocabulary, record an ADR, or grill a plan and write the docs | Run `skills/understanding-with-docs/SKILL.md`, then return to the open playbook, or to idle when none is open. Do not re-match. |
-| A reply to an open grill round | Continue the grill (`skills/understanding/SKILL.md` or `skills/understanding-with-docs/SKILL.md`) until the user confirms or says stop, then return to the open playbook. Do not re-match. |
-| A request for a handoff, or to pick one up | Run `skills/handoff/SKILL.md`, then return to the open playbook, or to idle when none is open. Do not re-match. |
-| A request for the operator's own activity, performance, or contribution report for a period | Run `skills/user-performance/SKILL.md`, then return to the open playbook, or to idle when none is open. Do not re-match. |
-| `/vistack:review-watch` with `on`, `off`, `status`, or `pass`, or its loop firing | Run `skills/review-watch/SKILL.md` with that argument, then return to the open playbook, or to idle when none is open. Do not re-match. |
-| The operator corrects how an agent works, not what the work is | Run the per-correction pass in `skills/improve/SKILL.md`: it routes the fix to the owning role, records and classes the correction, and proposes `/vistack:improve` for a repeated class in the next phase report. Do not re-match. |
-| A request for the other coding agent's opinion on the open run | Use `skills/coordinate/references/peer-consultation.md`, then resume the current step. Do not re-match. |
-| Any other mid-run input | Continue the next unchecked playbook step. |
-| `new task` | Close the current run if safe, then return to the principles index and match again. |
-| A second unrelated request | Finish or run `pause-safely`, then wait for `new task`. |
-| `stop` or `pause` | Run `pause-safely`. |
-| `going to bed`, `run until done`, or `don't stop` | Enter `overnight` and keep going through reversible work. |
+| `babysit <slug>` or monitor wake | One babysit pass |
+| `usage` or `usage: <topic>` during a run | `skills/vistack/playbooks/usage.md` in this thread |
+| Report, chart, diagram, flow or architecture page about this run | `skills/html-report/SKILL.md` with state and ledger |
+| Review, comment or feedback on another author's PR by URL | `skills/review-pr/SKILL.md` |
+| How, why, teach, recall, term definition, glossary check, or grill a plan without writing docs | `skills/understanding/SKILL.md` for an in-thread answer |
+| Build or update vocabulary or glossary, record an ADR, or grill and write docs | `skills/understanding-with-docs/SKILL.md` |
+| Reply to an open grill round | Stay in that skill until confirmation or stop |
+| Create or pick up a handoff | `skills/handoff/SKILL.md` |
+| Operator's own activity, PR stats, performance or contribution report | `skills/user-performance/SKILL.md` |
+| `/vistack:review-watch` on, off, status, pass or loop wake | `skills/review-watch/SKILL.md` with that argument |
+| Correction to how an agent works | Per-correction pass in `skills/improve/SKILL.md` |
+| Other coding agent's opinion | `skills/coordinate/references/peer-consultation.md` |
 
-A completed playbook leaves the mode idle until `new task`.
+On `stop` or `pause`, run `pause-safely`. For a second unrelated request, finish or pause
+safely and wait for `new task`. On `new task`, close safely and restart at Step 1.
+On `going to bed`, `run until done` or `don't stop`, enter `overnight` for reversible work.
+Otherwise continue the next unchecked step. A completed playbook stays idle until `new task`.
 
 ## Step 1. Read the principles index
 
@@ -90,24 +86,14 @@ decides, and a failed call changes nothing.
 | `agent-design` | A new agent, bot, or subagent is being designed for Claude Code, Codex, or OpenCode. |
 | `improve` | The operator wants a repeated agent mistake made impossible, or runs `/improve` or `/correct`. |
 
-Ties break toward the most specific route. A groomed ticket with no other signal is
-`autopilot-stack`. A large run the user will review later is `overnight` when the request
-includes a sleep or step-away handoff. A program that needs a standing coordinator across
-many days is `multi-phase-plan`; it must still state its size and finish predicate. An
-explicit request for an HTML page, chart, diagram, or artifact matches `html-report`. A
-request to understand or explain something that needs a recommendation, several angles, or a
-report matches `investigation`, whose report step renders through `html-report`; one that
-needs only an answer in the thread runs `skills/understanding/SKILL.md` from Step 0. A first
-request to grill a plan or to document the repository's vocabulary runs from Step 0 too, not
-as `investigation`, `feature`, or `html-report`, and a grill or stress-test is not
-`interrogate` or `architect`, whose object is a diff or a design to produce.
-A first request for the operator's own
-activity, PR stats, or performance charts runs `skills/user-performance/SKILL.md` from Step 0,
-not as `html-report` or `investigation`. A request
-that names its change matches `refactor`, `bug-fix`, or `feature`, and one that leaves the
-pick to the agent is `maintenance` (`skills/maintenance/references/triggers.md`). Fuzzing or
-sending malformed requests until something crashes is `crash-hunt`; a request to fix one
-named crash is `bug-fix`.
+Prefer the most specific match after Step 0. Default groomed tickets to `autopilot-stack`.
+Use `overnight` for a step-away handoff and `multi-phase-plan` for standing multi-day
+coordination with stated size and finish condition. A requested page goes to `html-report`.
+A recommendation or multi-angle investigation uses `investigation`, even when its report
+renders through `html-report`. Plan grilling stays in Step 0.
+
+Route a named change by behavior, including a named crash to `bug-fix`. Use `maintenance`
+only when the agent picks the change (`skills/maintenance/references/triggers.md`).
 
 ## Step 3. State the finish condition
 
@@ -141,34 +127,21 @@ the ladder.
 
 ## Step 5. Dispatch and drain
 
-Enter `skills/coordinate/SKILL.md` and follow it. The main session never writes product code
-and runs no work an owning role owns, even for a playbook step that names no owner: code goes
-to its tier owner and QA to a background `qa-verifier` lane, under the Dispatch rules and QA
-lanes of `skills/coordinate/SKILL.md`.
-
-The advisor speaks at three checkpoints: `plan`, `repeat`, and `done`. The matched playbook
-names the step where each runs, and `skills/advisor/SKILL.md` owns the questions, the
-blind-spot pass, and the ledger record; an unavailable advisor is recorded and never blocks
-the run.
+Follow `skills/coordinate/SKILL.md` for dispatch, state and evidence. Route every step to
+its owner, including unnamed steps. Code goes to the tier owner and QA to a background
+`qa-verifier` lane. Consult `skills/advisor/SKILL.md` at `plan`, `repeat` and `done`.
+Record unavailability and proceed.
 
 ## The four fences
 
-Return control to the user only in these cases.
+Apply `skills/autonomy-has-fences/SKILL.md`. Stop only for these cases.
 
-1. A blocker remains after `unblock` has exhausted its bounded attempts or aborted on
-   repeated evidence.
-2. Two interpretations change acceptance criteria or a public contract.
-3. An irreversible action is next, including merge, force-push to a shared branch, history
-   rewrite, production deploy, shared-environment migration, secret rotation, data deletion,
-   or a dependency major bump.
-4. Credentials are missing, expired, or about to be written to a tracked file.
+1. Exhausted or repeated blocker. Return the attempt dossier.
+2. Ambiguity affecting acceptance criteria or a public contract. Give readings and effects.
+3. Irreversible action, including data deletion. Name the action and target before proceeding.
+4. Missing, expired or about-to-be-tracked credentials. Name the path and withhold the value.
 
-FENCE 1 returns the full attempt dossier. FENCE 2 returns the competing readings and their
-consequences. FENCE 3 names the exact action and target. FENCE 4 names the missing
-credential path without exposing secret contents.
-
-A fix unrelated to the finish predicate goes in a separate PR, and the run returns to the
-original predicate.
+Separate unrelated fixes into their own PR and return to the original predicate.
 
 ## Merge boundary
 
@@ -193,11 +166,8 @@ changes. When a playbook names an unfamiliar role, look it up in
 
 ## Fork layer
 
-Laya is the fork layer. It takes the choices that need no thinker, such as which playbook,
-file, tool, tier, or model, and whether to dispatch or retry. When to call it, its boundaries, its
-off switches, and its commands are in `skills/laya-decision/SKILL.md`. Its Boundaries table
-names the call and context for each decision type; every call lands in the
-decision history the deck's Decisions tab reads, and none blocks the run.
+Use `skills/laya-decision/SKILL.md` for typed calls, contexts, switches and history.
+A failed recommendation never blocks the run. The existing rule decides.
 
 ## Reuse existing skills
 

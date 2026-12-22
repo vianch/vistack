@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
-import { lstat, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, readFile, readdir, realpath, unlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+
+import { readPullRequests } from "./visualizer-prs.mjs";
 
 const execFileAsync = promisify(execFile);
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -18,6 +20,10 @@ const defaultFlowsRoot = join(homedir(), ".claude", "workflow-docs", "projects")
 const serverScript = resolve(process.argv[1]);
 const parsed = parseArguments(process.argv.slice(2));
 const port = parsed.port;
+const instance = randomUUID();
+const origin = `http://${parsed.host === "::1" ? "[::1]" : parsed.host}:${port}`;
+let pendingSnapshot;
+let ledgerCache = new Map();
 const pidPath = join(tmpdir(), `vistack-visualizer-${hash(`${parsed.repo}:${port}`)}.json`);
 
 const fallbackFlow = {
@@ -88,13 +94,16 @@ function parseArguments(args) {
     throw new Error("--port must be an integer between 1 and 65535");
   }
   if (!options.repo) throw new Error("--repo cannot be empty");
+  if (options.host === "localhost") options.host = defaultHost;
+  if (![defaultHost, "::1"].includes(options.host)) throw new Error("--host must be a loopback address (127.0.0.1, localhost or ::1)");
+  options.repo = resolve(options.repo);
   return options;
 }
 
 async function enableServer() {
   const current = await readPidRecord();
   if (current && isProcessRunning(current.pid)) {
-    console.log(`visualizer already enabled at http://${parsed.host}:${current.port}`);
+    console.log(`visualizer already enabled at ${origin}`);
     return;
   }
 
@@ -113,7 +122,7 @@ async function enableServer() {
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
     const record = await readPidRecord();
     if (record && record.pid === child.pid) {
-      console.log(`visualizer enabled at http://${parsed.host}:${record.port}`);
+      console.log(`visualizer enabled at ${origin}`);
       return;
     }
   }
@@ -127,8 +136,16 @@ async function disableServer() {
     return;
   }
   if (isProcessRunning(current.pid)) {
-    process.kill(current.pid, "SIGTERM");
+    if (!current.instance) throw new Error("Legacy observer. Stop it from its own dashboard.");
+    const response = await fetch(origin + "/api/server/disable", {
+      method: "POST",
+      headers: { "x-vistack-instance": current.instance },
+      redirect: "error",
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) throw new Error("Observer identity changed. Check --status before retrying.");
     console.log(`visualizer disabled (pid ${current.pid})`);
+    return;
   } else {
     console.log("visualizer was not running; removed stale status");
   }
@@ -142,20 +159,22 @@ async function printStatus() {
     console.log(JSON.stringify({ enabled: false, pid: null, port, repo: parsed.repo }, null, 2));
     return;
   }
-  console.log(JSON.stringify({ ...current, enabled: true }, null, 2));
+  const { pid, repo, startedAt } = current;
+  console.log(JSON.stringify({ pid, repo, port, startedAt, enabled: true }, null, 2));
 }
 
 async function serve() {
   const current = await readPidRecord();
   if (current && current.pid !== process.pid && isProcessRunning(current.pid)) {
-    throw new Error(`visualizer is already running at http://${parsed.host}:${current.port}`);
+    throw new Error(`visualizer is already running at ${origin}`);
   }
 
+  parsed.repo = await realpath(parsed.repo);
   const server = createServer(async (request, response) => {
     try {
       await handleRequest(request, response, server);
-    } catch (error) {
-      sendJson(response, 500, { error: error instanceof Error ? error.message : String(error) });
+    } catch {
+      sendJson(response, 500, { error: "Snapshot unavailable" });
     }
   });
 
@@ -173,26 +192,36 @@ async function serve() {
 
   await writePidRecord({
     pid: process.pid,
+    instance,
     port,
     repo: parsed.repo,
     startedAt: new Date().toISOString(),
   });
-  console.log(`visualizer listening at http://${parsed.host}:${port}`);
+  console.log(`visualizer listening at ${origin}`);
 }
 
 async function handleRequest(request, response, server) {
-  const url = new URL(request.url ?? "/", `http://${parsed.host}:${port}`);
-  if (url.pathname === "/api/snapshot") {
-    sendJson(response, 200, await createSnapshot());
+  const { host, origin: source } = request.headers;
+  response.setHeader("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'none'; connect-src 'self'; img-src 'self' data:");
+  response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  if (host !== new URL(origin).host || (source !== undefined && source !== origin)) {
+    return sendJson(response, 403, { error: "Foreign host or origin" });
+  }
+  const url = new URL(request.url, origin);
+  if (url.pathname === "/api/server/disable" && request.method === "POST") {
+    if (source !== origin && request.headers["x-vistack-instance"] !== instance) {
+      return sendJson(response, 403, { error: "Same-origin request required" });
+    }
+    await removePidRecord();
+    response.setHeader("Connection", "close");
+    sendJson(response, 200, { enabled: false });
+    server.close();
     return;
   }
-  if (url.pathname === "/api/server/disable" && request.method === "POST") {
-    sendJson(response, 200, { enabled: false });
-    setTimeout(async () => {
-      await removePidRecord();
-      server.close();
-    }, 25);
-    return;
+  if (request.method !== "GET") return sendJson(response, 405, { error: "Expected GET" });
+  if (url.pathname === "/api/snapshot") {
+    pendingSnapshot ??= createSnapshot().finally(() => { pendingSnapshot = undefined; });
+    return sendJson(response, 200, await pendingSnapshot);
   }
   if (url.pathname !== "/" && url.pathname !== "/index.html") {
     sendJson(response, 404, { error: "Not found" });
@@ -204,9 +233,8 @@ async function handleRequest(request, response, server) {
 }
 
 async function createSnapshot() {
-  const [runs, ledgerRows, flow, inventory, git, pullRequests] = await Promise.all([
-    readRuns(),
-    readLedgerRows(),
+  const [{ runs, ledgerRows, count }, flow, inventory, git, pullRequests] = await Promise.all([
+    readState(),
     loadFlow(),
     loadInventory(),
     readGitSnapshot(),
@@ -214,7 +242,7 @@ async function createSnapshot() {
   ]);
   const activeRun = runs.find((run) => !["merge-ready", "paused", "blocked"].includes(run.phase)) ?? runs[0] ?? null;
   const agents = runs.flatMap((run) => toAgentRows(run));
-  const activity = createActivityOverlay(activeRun, agents, ledgerRows, pullRequests.items);
+  const activity = createActivityOverlay(activeRun, agents, ledgerRows, count, pullRequests);
 
   return {
     generatedAt: new Date().toISOString(),
@@ -236,9 +264,11 @@ async function createSnapshot() {
   };
 }
 
-function createActivityOverlay(run, agents, ledgerRows, pullRequests) {
-  const openPullRequests = pullRequests.filter((pullRequest) => String(pullRequest.state).toUpperCase() === "OPEN");
-  const openThreads = openPullRequests.reduce((total, pullRequest) => total + Number(pullRequest.comments?.unaddressed ?? 0), 0);
+function createActivityOverlay(run, agents, ledgerRows, count, pullRequests) {
+  const openPullRequests = pullRequests.items.filter((pullRequest) => String(pullRequest.state).toUpperCase() === "OPEN");
+  const openThreads = !pullRequests.available || openPullRequests.some(pr => !pr.comments.available)
+    ? null
+    : openPullRequests.reduce((total, pr) => total + Number(pr.comments.unaddressed ?? 0), 0);
   const activeAgents = agents.filter((agent) => agent.role !== "coordinator" && !["complete", "done", "merge-ready"].includes(String(agent.phase).toLowerCase()));
   const latestEvidence = ledgerRows.at(-1)?.evidence ?? activeAgents[0]?.lastEvidence ?? run?.statePath ?? null;
   return {
@@ -246,47 +276,73 @@ function createActivityOverlay(run, agents, ledgerRows, pullRequests) {
     playbook: run?.playbook ?? null,
     objective: run?.objective ?? null,
     activeAgents: activeAgents.map((agent) => ({ role: agent.role, slice: agent.slice, phase: agent.phase, branch: agent.branch })),
-    review: { openPullRequests: openPullRequests.length, openThreads },
-    evidence: { count: ledgerRows.length, latest: latestEvidence },
-    updatedAt: run?.updated_at ?? run?.updatedAt ?? ledgerRows.at(-1)?.ts ?? null,
+    review: { openPullRequests: pullRequests.available ? openPullRequests.length : null, openThreads },
+    evidence: { count, latest: latestEvidence },
+    updatedAt: run?.updated_at || ledgerRows.at(-1)?.ts || null,
   };
 }
 
-async function readRuns() {
-  const roots = [join(parsed.repo, ".claude", "state"), join(parsed.repo, ".codex", "vistack", "state")];
-  const files = [];
-  for (const root of roots) {
-    for (const entry of await readDirectory(root)) {
-      if (entry.endsWith(".json")) files.push(join(root, entry));
-    }
-  }
+async function readState() {
   const runs = [];
-  for (const file of files) {
-    try {
-      const value = JSON.parse(await readFile(file, "utf8"));
-      runs.push({ ...value, statePath: relative(parsed.repo, file) });
-    } catch {
-      // A half-written state file is ignored until the next refresh.
-    }
-  }
-  return runs.sort((left, right) => String(right.updated_at ?? right.updatedAt ?? "").localeCompare(String(left.updated_at ?? left.updatedAt ?? "")));
-}
-
-async function readLedgerRows() {
-  const roots = [join(parsed.repo, ".claude", "state"), join(parsed.repo, ".codex", "vistack", "state")];
-  const rows = [];
-  for (const root of roots) {
-    for (const entry of await readDirectory(root)) {
-      if (!entry.endsWith(".tsv")) continue;
-      const file = join(root, entry);
-      const text = await readFile(file, "utf8").catch(() => "");
-      for (const line of text.split(/\r?\n/).filter(Boolean)) {
-        const [ts, phase, slice, decision, reason, evidence, result] = line.split("\t");
-        rows.push({ ts, phase, slice, decision, reason, evidence, result, ledgerPath: relative(parsed.repo, file) });
+  const ledgerRows = [];
+  let count = 0;
+  const nextCache = new Map();
+  for (const dir of [".claude/state", ".codex/vistack/state"]) {
+    const root = join(parsed.repo, dir);
+    if (await realpath(root).catch(() => null) !== root) continue;
+    for (const name of await readDirectory(root)) {
+      if (!/\.(json|tsv)$/.test(name)) continue;
+      const file = join(root, name);
+      try {
+        const info = await lstat(file);
+        if (!info.isFile()) continue;
+        const path = relative(parsed.repo, file);
+        if (name.endsWith(".json")) {
+          const data = JSON.parse(await readFile(file, "utf8"));
+          if (data?.phase || data?.slug) runs.push(runSummary(data, path));
+          continue;
+        }
+        const key = [file, info.ino, info.size, info.ctimeMs, info.mtimeMs].join(":");
+        const ledger = ledgerCache.get(key) ?? parseLedger(await readFile(file, "utf8"), path);
+        nextCache.set(key, ledger);
+        count += ledger.count;
+        ledgerRows.push(...ledger.rows);
+      } catch {
+        // A writer may have replaced a file between listing and reading it.
       }
     }
   }
-  return rows.sort((left, right) => String(left.ts).localeCompare(String(right.ts)));
+  ledgerCache = nextCache;
+  runs.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  return { runs, ledgerRows: ledgerRows.sort(byTime), count };
+}
+
+function byTime(a, b) {
+  return a.ts.localeCompare(b.ts);
+}
+
+function parseLedger(text, ledgerPath) {
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line) continue;
+    const [ts, phase, slice, decision, reason, evidence, result] = line.split("\t");
+    rows.push({ ts, phase, slice, decision, reason, evidence, result, ledgerPath });
+  }
+  return { count: rows.length, rows: rows.sort(byTime).slice(-40) };
+}
+
+function runSummary(data, statePath) {
+  const { slug, phase, objective, playbook, monitor } = data;
+  const slices = Object.entries(data.slices ?? {}).map(([key, slice]) => {
+    const { agent, model, phase, branch, worktree, pr, last_evidence, lastEvidence } = slice ?? {};
+    return [key, { agent, model, phase, branch, worktree, pr, last_evidence: last_evidence ?? lastEvidence }];
+  });
+  return {
+    slug, phase, objective, playbook, statePath, slices: Object.fromEntries(slices),
+    base_branch: data.base_branch ?? data.baseBranch,
+    updated_at: data.updated_at ?? data.updatedAt ?? "",
+    monitor: monitor ? { status: monitor.status, last_progress_at: monitor.last_progress_at ?? monitor.lastProgressAt } : null,
+  };
 }
 
 function toAgentRows(run) {
@@ -297,10 +353,10 @@ function toAgentRows(run) {
     model: "opus",
     phase: run.phase ?? "unknown",
     slice: "run",
-    branch: run.base_branch ?? run.baseBranch ?? "-",
+    branch: run.base_branch ?? "-",
     worktree: "-",
     pr: null,
-    lastEvidence: run.monitor?.last_progress_at ?? run.monitor?.lastProgressAt ?? run.statePath,
+    lastEvidence: run.monitor?.last_progress_at ?? run.statePath,
     monitor: run.monitor ?? null,
   };
   return [coordinator, ...slices.map(([slice, value]) => ({
@@ -312,7 +368,7 @@ function toAgentRows(run) {
     branch: value.branch ?? "-",
     worktree: value.worktree ?? "-",
     pr: value.pr ?? null,
-    lastEvidence: value.last_evidence ?? value.lastEvidence ?? value.session_id ?? "-",
+    lastEvidence: value.last_evidence ?? "-",
     monitor: null,
   }))];
 }
@@ -333,19 +389,14 @@ async function loadFlow() {
 }
 
 async function discoverFlowsFile() {
+  const project = basename(parsed.repo) + "-" + hash(parsed.repo).slice(0, 8);
+  const projects = await realpath(defaultFlowsRoot).catch(() => null);
   const candidates = [join(parsed.repo, "flows.json")];
-  if (defaultFlowsRoot) {
-    for (const project of await readDirectory(defaultFlowsRoot)) {
-      candidates.push(join(defaultFlowsRoot, project, "flows.json"));
-    }
+  if (projects) candidates.push(join(projects, project, "flows.json"));
+  for (const path of candidates) {
+    if (await realpath(path).catch(() => null) === path && (await lstat(path)).isFile()) return path;
   }
-  const existing = [];
-  for (const candidate of candidates) {
-    if (await exists(candidate)) existing.push(candidate);
-  }
-  if (existing.length === 0) return null;
-  const withTimes = await Promise.all(existing.map(async (candidate) => ({ candidate, modified: (await stat(candidate)).mtimeMs })));
-  return withTimes.sort((left, right) => right.modified - left.modified)[0].candidate;
+  return null;
 }
 
 async function loadInventory() {
@@ -364,8 +415,10 @@ async function loadInventory() {
 
 async function readGitSnapshot() {
   if (memory.git.value && Date.now() - memory.git.at < 5000) return memory.git.value;
-  const branch = await command("git", ["-C", parsed.repo, "branch", "--show-current"]);
-  const status = await command("git", ["-C", parsed.repo, "status", "--porcelain"]);
+  const [branch, status] = await Promise.all([
+    command("git", ["branch", "--show-current"]),
+    command("git", ["status", "--porcelain"]),
+  ]);
   const value = {
     branch: branch.stdout.trim() || "detached",
     dirty: status.stdout.trim().length > 0,
@@ -377,123 +430,34 @@ async function readGitSnapshot() {
 
 async function loadPullRequests() {
   if (memory.prs.value && Date.now() - memory.prs.at < 15000) return memory.prs.value;
-  if (parsed.prData) {
-    try {
-      const raw = JSON.parse(await readFile(parsed.prData, "utf8"));
-      const items = Array.isArray(raw) ? raw : raw.pullRequests ?? raw.items ?? [];
-      memory.prs = { at: Date.now(), value: { source: parsed.prData, items: normalizePullRequests(items) } };
-      return memory.prs.value;
-    } catch (error) {
-      memory.prs = { at: Date.now(), value: { source: `fixture error: ${error.message}`, items: [] } };
-      return memory.prs.value;
-    }
-  }
-  if (parsed.offline) {
-    memory.prs = { at: Date.now(), value: { source: "offline", items: [] } };
-    return memory.prs.value;
-  }
-
-  const list = await command("gh", ["pr", "list", "--state", "all", "--limit", "30", "--json", "number,title,state,isDraft,url,headRefName,baseRefName,updatedAt"]);
-  if (list.code !== 0) {
-    memory.prs = { at: Date.now(), value: { source: `gh unavailable: ${list.error ?? "not authenticated"}`, items: [] } };
-    return memory.prs.value;
-  }
-  const repository = await repositoryName();
-  const listed = JSON.parse(list.stdout || "[]");
-  const items = await Promise.all(listed.map(async (item) => ({
-    ...item,
-    comments: await loadReviewThreads(repository, item.number),
-  })));
-  memory.prs = { at: Date.now(), value: { source: "gh", items: normalizePullRequests(items) } };
-  return memory.prs.value;
-}
-
-async function repositoryName() {
-  const remote = await command("git", ["-C", parsed.repo, "remote", "get-url", "origin"]);
-  const value = remote.stdout.trim().replace(/\.git$/, "");
-  const match = value.match(/github\.com[/:]([^/]+)\/([^/]+)$/);
-  return match ? { owner: match[1], repo: match[2] } : null;
-}
-
-async function loadReviewThreads(repository, number) {
-  if (!repository) return unavailableComments("repository is not on GitHub");
-  const query = "query($owner:String!, $repo:String!, $number:Int!) { repository(owner:$owner, name:$repo) { pullRequest(number:$number) { reviewThreads(first:100) { nodes { isResolved comments(first:1) { nodes { author { login } createdAt url } } } } } } }";
-  const result = await command("gh", [
-    "api", "graphql", "-f", `query=${query}`, "-f", `owner=${repository.owner}`, "-f", `repo=${repository.repo}`, "-F", `number=${number}`,
-  ]);
-  if (result.code !== 0) return unavailableComments(result.error ?? "review threads unavailable");
-  try {
-    const threads = JSON.parse(result.stdout).data.repository.pullRequest.reviewThreads.nodes ?? [];
-    const addressed = threads.filter((thread) => thread.isResolved).length;
-    return {
-      available: true,
-      total: threads.length,
-      addressed,
-      unaddressed: threads.length - addressed,
-      threads: threads.map((thread) => ({
-        addressed: thread.isResolved,
-        author: thread.comments.nodes[0]?.author?.login ?? "unknown",
-        createdAt: thread.comments.nodes[0]?.createdAt ?? null,
-        url: thread.comments.nodes[0]?.url ?? null,
-      })),
-    };
-  } catch {
-    return unavailableComments("invalid review-thread response");
-  }
-}
-
-function normalizePullRequests(items) {
-  return items.map((item) => {
-    const comments = item.comments ?? normalizeComments(item);
-    return {
-      number: item.number,
-      title: item.title ?? `Pull request #${item.number}`,
-      state: item.state ?? "UNKNOWN",
-      draft: Boolean(item.isDraft ?? item.draft),
-      url: item.url ?? item.html_url ?? null,
-      head: item.headRefName ?? item.head ?? "-",
-      base: item.baseRefName ?? item.base ?? "-",
-      updatedAt: item.updatedAt ?? item.updated_at ?? null,
-      comments,
-    };
-  });
-}
-
-function normalizeComments(item) {
-  const comments = item.comments ?? {};
-  if (typeof comments === "number") return { available: true, total: comments, addressed: 0, unaddressed: comments, threads: [] };
-  return {
-    available: comments.available ?? false,
-    total: comments.total ?? 0,
-    addressed: comments.addressed ?? 0,
-    unaddressed: comments.unaddressed ?? 0,
-    threads: comments.threads ?? [],
-  };
-}
-
-function unavailableComments(reason) {
-  return { available: false, total: 0, addressed: 0, unaddressed: 0, threads: [], reason };
+  const value = await readPullRequests(parsed, command);
+  memory.prs = { at: Date.now(), value };
+  return value;
 }
 
 async function command(file, args) {
   try {
-    const result = await execFileAsync(file, args, { cwd: parsed.repo, timeout: 8000, maxBuffer: 1024 * 1024 });
-    return { code: 0, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
-  } catch (error) {
-    return { code: error.code ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "", error: error.message };
+    const env = { ...process.env };
+    delete env.GH_REPO;
+    const { stdout } = await execFileAsync(file, args, { cwd: parsed.repo, env, timeout: 8000, maxBuffer: 4 * 1024 * 1024 });
+    return { code: 0, stdout };
+  } catch {
+    return { code: 1, stdout: "" };
   }
 }
 
 async function readPidRecord() {
   try {
-    return JSON.parse(await readFile(pidPath, "utf8"));
+    const record = JSON.parse(await readFile(pidPath, "utf8"));
+    return Number.isSafeInteger(record.pid) && record.pid > 1 && record.port === port ? record : null;
   } catch {
     return null;
   }
 }
 
 async function writePidRecord(value) {
-  await writeFile(pidPath, JSON.stringify(value, null, 2));
+  await removePidRecord();
+  await writeFile(pidPath, JSON.stringify(value, null, 2), { flag: "wx", mode: 0o600 });
 }
 
 async function removePidRecord() {
@@ -546,7 +510,7 @@ function printHelp() {
   --repo <path>            Repository to observe
   --flows <path>           Workflow graph JSON source
   --pr-data <path>         Local pull-request fixture JSON
-  --host <host>            Bind host (default: ${defaultHost})
+  --host <host>            Loopback only (default: ${defaultHost})
   --port <port>            Bind port (default: ${defaultPort})
 `);
 }

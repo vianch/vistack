@@ -563,12 +563,11 @@
         }
 
         function renderMetrics(data) {
-          const openPrs = (data.pullRequests ?? []).filter((pr) => String(pr.state).toUpperCase() === "OPEN");
-          const openThreads = openPrs.reduce((total, pr) => total + (pr.comments?.unaddressed ?? 0), 0);
+          const openThreads = data.activity?.review?.openThreads ?? "N/A";
           $("metric-runs").textContent = String((data.runs ?? []).length);
           $("metric-run-note").textContent = data.run ? compact(data.run.slug, "Active run") : "No active state";
           $("metric-agents").textContent = String((data.agents ?? []).filter((agent) => agent.role !== "coordinator").length);
-          $("metric-prs").textContent = String(openPrs.length);
+          $("metric-prs").textContent = String(data.activity?.review?.openPullRequests ?? "N/A");
           $("metric-threads").textContent = String(openThreads);
         }
 
@@ -660,7 +659,7 @@
           const agents = activity.activeAgents?.length ?? 0;
           const review = activity.review ?? {};
           const evidence = activity.evidence ?? {};
-          $("map-livebar").innerHTML = `<span><i class="live-pulse"></i><strong>LIVE OVERLAY</strong></span><span>Phase <strong>${escapeHtml(compact(activity.status, "IDLE"))}</strong></span><span>${agents} active agent${agents === 1 ? "" : "s"}</span><span>${Number(review.openThreads ?? 0)} open review thread${Number(review.openThreads ?? 0) === 1 ? "" : "s"}</span><span>${Number(evidence.count ?? 0)} evidence events</span><span>Updated ${escapeHtml(dateText(activity.updatedAt))}</span>`;
+          $("map-livebar").innerHTML = `<span><i class="live-pulse"></i><strong>LIVE OVERLAY</strong></span><span>Phase <strong>${escapeHtml(compact(activity.status, "IDLE"))}</strong></span><span>${agents} active agent${agents === 1 ? "" : "s"}</span><span>${review.openThreads == null ? "Review count unavailable" : Number(review.openThreads) + " open review thread" + (review.openThreads === 1 ? "" : "s")}</span><span>${Number(evidence.count ?? 0)} evidence events</span><span>Updated ${escapeHtml(dateText(activity.updatedAt))}</span>`;
         }
 
         function renderMap(data) {
@@ -742,7 +741,7 @@
             const totalThreads = Number(comments.total ?? addressed + Number(comments.unaddressed ?? 0));
             const reviewPercent = comments.available && totalThreads ? Math.round((addressed / totalThreads) * 100) : 0;
             const monitorMarkup = `<div class="pr-monitor"><span>Review monitor</span><span class="pr-monitor-track"><span class="pr-monitor-fill" style="display:block;width:${reviewPercent}%"></span></span><strong>${comments.available ? `${reviewPercent}%` : "N/A"}</strong></div>`;
-            return `<article class="pr-card"><div class="pr-head"><div><p class="pr-title"><a href="${escapeHtml(safeUrl(pr.url))}" target="_blank" rel="noreferrer">${escapeHtml(pr.title)}</a> <span class="pr-number">#${escapeHtml(pr.number)}</span></p></div><span class="status ${state === "OPEN" || state === "DRAFT" ? "status-warn" : state === "MERGED" ? "status-pass" : "status"}">${escapeHtml(state)}</span></div><div class="pr-meta"><span>${escapeHtml(pr.head)} → ${escapeHtml(pr.base)}</span><span>Updated ${escapeHtml(dateText(pr.updatedAt))}</span><span class="comment-count addressed">${escapeHtml(comments.addressed ?? 0)} addressed</span><span class="comment-count open">${escapeHtml(comments.unaddressed ?? 0)} open</span></div>${monitorMarkup}${threadMarkup}</article>`;
+            return `<article class="pr-card"><div class="pr-head"><div><p class="pr-title"><a href="${escapeHtml(safeUrl(pr.url))}" target="_blank" rel="noreferrer">${escapeHtml(pr.title)}</a> <span class="pr-number">#${escapeHtml(pr.number)}</span></p></div><span class="status ${state === "OPEN" || state === "DRAFT" ? "status-warn" : state === "MERGED" ? "status-pass" : "status"}">${escapeHtml(state)}</span></div><div class="pr-meta"><span>${escapeHtml(pr.head)} → ${escapeHtml(pr.base)}</span><span>Updated ${escapeHtml(dateText(pr.updatedAt))}</span><span class="comment-count addressed">${comments.available ? addressed : "N/A"} addressed</span><span class="comment-count open">${comments.available ? Number(comments.unaddressed ?? 0) : "N/A"} open</span></div>${monitorMarkup}${threadMarkup}</article>`;
           }).join("") : `<div class="empty"><p>No pull requests loaded.</p><p>${escapeHtml(data.source?.prs ?? "Use GitHub CLI or pass a fixture with --pr-data")}</p></div>`;
         }
 
@@ -877,7 +876,10 @@
         $("refresh-now").addEventListener("click", refresh);
         $("server-stop").addEventListener("click", async () => {
           try {
-            await fetch("/api/server/disable", { method: "POST" });
+            const response = await fetch("/api/server/disable", { method: "POST" });
+            if (!response.ok) throw new Error("Stop failed");
+            liveSync = false;
+            syncLabel();
             setConnection("DISABLED", "status-warn");
             $("server-stop").textContent = "SERVER DISABLED";
             $("server-stop").disabled = true;

@@ -60,4 +60,5 @@ because the commits happen to be there.
 5. Build the chain with `stacking-prs`.
 6. Open each link with `create-pr` — draft, correct base, issue linked.
 7. Assign reviewers on every link.
-8. Record every PR link in the state file and the `Engineering work — agent sessions` comment.
+8. Record every PR link in the state file and the session record
+   (`skills/session-ledger/SKILL.md`).

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from laya.engine import DecisionEngine
-from laya.feedback import analyze, feedback, proposals
+from laya.feedback import feedback
 
 
 class FeedbackTests(unittest.TestCase):
@@ -36,9 +36,9 @@ class FeedbackTests(unittest.TestCase):
                     request_id=f"decision-{index}",
                 )
                 engine.history.record_override(decision.decision_id, "pause", "human saw a safe stop")
-            summary = analyze(path)
-            self.assertEqual(summary["override_count"], 3)
-            result = proposals(path)
+            report = feedback(path)
+            self.assertEqual(report["summary"]["override_count"], 3)
+            result = report["proposals"]
             self.assertEqual(result[0]["human_action"], "pause")
             self.assertEqual(len(result[0]["evidence_decision_ids"]), 3)
 

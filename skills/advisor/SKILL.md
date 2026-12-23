@@ -6,9 +6,9 @@ description: "Consult the advisor at the three moments that change a run's outco
 # advisor
 
 The owning role writes the code; the main session plans, dispatches, and verifies; the
-advisor reviews. The levels live in `skills/vistack/SKILL.md` (Agent tree). Opus 5.5 runs
-the main session. An Opus 5.5 advisor reads the whole session and speaks at three checkpoints
-only. The advisor never edits a file. The main session acts on each point, through the owning role when it needs a write, or rebuts it with evidence.
+advisor reviews, at three checkpoints only. The advisor never edits a file. The main session
+acts on each point, through the owning role when it needs a write, or rebuts it with
+evidence.
 
 ## The three checkpoints
 
@@ -48,6 +48,9 @@ needs restructuring. Keep the original beside any rewritten text.
 4. **Neither available.** Record `advisor-unavailable` and continue. A missing advisor is
    never a fence.
 
+Setup is in `docs/guide/usage.md` (Advisor setup), with the variables that keep the advisor off
+(`DISABLE_TELEMETRY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_ERROR_REPORTING`).
+
 ## Applying the advice
 
 - Act on each point, or rebut it with evidence: a failing command, a `file:line`, an
@@ -63,12 +66,3 @@ One ledger row per consultation: `decision: advisor-consulted`, `reason` the che
 (`plan`, `repeat`, or `done`), `evidence` a pointer to what was reviewed, and `result: ok`
 when the advice was applied or `skipped` when evidence rebutted it. When no advisor ran,
 write `decision: advisor-unavailable` with `result: skipped`.
-
-## Setup
-
-Set `"advisorModel": "opus"` in `~/.claude/settings.json`, or run `/advisor opus`. The
-advisor needs the Anthropic API and a main model it ranks at or above; an Opus 5.5 main
-session accepts Fable or Opus 5 and later, so the Opus 5.5 advisor pairs with it. Every
-subagent here runs Haiku, Sonnet, or Opus 5.5, and each accepts an Opus 5.5 advisor. Subagents inherit the advisor and apply the
-same pairing check. `DISABLE_TELEMETRY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, and
-`DISABLE_ERROR_REPORTING` stop feature-flag fetching and keep the advisor off.

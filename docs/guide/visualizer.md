@@ -9,7 +9,8 @@ self-contained page about one job, such as the run report, see `skills/html-repo
 
 ## Start and stop it
 
-From the repository root:
+The `vistack:visualizer` skill gives the same controls through `on`, `off`, and `status`.
+From the viStack checkout:
 
 ```bash
 node scripts/visualizer-server.mjs --enable
@@ -18,9 +19,11 @@ node scripts/visualizer-server.mjs --disable
 ```
 
 Use the printed URL, normally `http://127.0.0.1:47319`. Bind to `127.0.0.1`, `localhost`
-(normalized to IPv4) or `::1`. Supply the same `--repo`, `--host` and `--port` on each
-command. The page checks Host and browser Origin. Local processes can still read the
-snapshot, so keep private material out of objectives, fixtures and ledger entries.
+(normalized to IPv4) or `::1`. Supply the same `--repo`, `--host` and `--port` on each command.
+Without `--repo`, the server observes the viStack checkout that holds the script, so add
+`--repo /absolute/project/path` to observe another project. The page checks Host and browser
+Origin. Local processes can still read the snapshot, so keep private material out of objectives,
+fixtures and ledger entries.
 
 `--enable` records the detached process and a shutdown key in a private temporary file.
 `--status` reports the PID and clears a dead process record. `--disable` requests shutdown
@@ -69,6 +72,18 @@ node scripts/visualizer-server.mjs --enable \
 ```
 
 Use `--offline` to prevent GitHub calls entirely.
+
+## Environment variables
+
+A flag wins over its variable.
+
+| Variable | Flag | Default |
+|---|---|---|
+| `VISTACK_REPO_ROOT` | `--repo` | the viStack checkout |
+| `VISTACK_VISUALIZER_HOST` | `--host` | `127.0.0.1` |
+| `VISTACK_VISUALIZER_PORT` | `--port` | `47319` |
+| `VISTACK_FLOWS` | `--flows` | `flows.json` lookup, above |
+| `VISTACK_PR_DATA` | `--pr-data` | live `gh` data |
 
 The PR fixture accepts either an array or this shape:
 

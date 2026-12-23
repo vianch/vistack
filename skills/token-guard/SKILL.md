@@ -76,9 +76,9 @@ slice's files before committing.
 
 ## Gotchas
 
-- This plugin's own `hooks/register.tsx` is 87,610 bytes (21,903 tokens) and
-  `hooks/lib/monitors.ts` is 32,299 bytes (8,075 tokens). Both grew past the limit in small
-  edits before any check existed. The hook catches a file only when it is staged, so a file
+- This plugin's own `hooks/register.tsx` reached 87,610 bytes (21,903 tokens) and
+  `hooks/lib/monitors.ts` 32,299 bytes (8,075 tokens) in small edits before any check existed.
+  Both were split later. The hook catches a file only when it is staged, so a file
   already over the limit stays over until someone touches it, and that person's commit is the
   one blocked. After installing, run `check --files` on the largest files to see what the next
   edit will hit.

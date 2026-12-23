@@ -23,6 +23,7 @@ ledger and the repository record reality.
    shared-file work.
 7. Reclaim exactly one monitor. Reset its last-pass time and record the new owner and wake
    mechanism. Skip this only when every slice is merge-ready or fenced.
-8. Update state, ledger, and the session record in that order.
+8. Update state, ledger, and the session record in that order. In state, replace
+   `coordinator_session_id` and each resumed slice's `session_id` with the new ids.
 9. Resume at the earliest unfinished phase under the playbook named in state. Do not redo a
    verified unit unless reconciliation shows its evidence is invalid.

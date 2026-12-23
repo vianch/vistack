@@ -47,8 +47,9 @@ plugin root once, then for each of the two routines:
 3. Write the entry.
 
 The entry runs `scripts/run-healthcheck.sh <routine> <host>`, its path resolved from the plugin
-root. The script runs the host's headless CLI read-only and writes
-`~/.vistack/healthchecks/<routine>-<date>.md` only when the run printed something.
+root. `<host>` is `claude` or `codex`; the script refuses `opencode` with exit 64, because
+`opencode run` has no read-only option. The script runs the host's headless CLI read-only and
+writes `~/.vistack/healthchecks/<routine>-<date>.md` only when the run printed something.
 
 | Routine | Cron | launchd `StartCalendarInterval` |
 |---|---|---|

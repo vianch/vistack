@@ -193,7 +193,7 @@ for (const path of lintFiles) {
   for (const { number, text } of units) {
     for (const sentence of text.split(/(?<=[.;!?])\s+/)) {
       if (/from the plugin root/i.test(sentence) && !/resolv/i.test(sentence) && !excepted(sentence, "plugin-root", path, number)) {
-        fail(path, `line ${number}: "${sentence.slice(0, 70)}..." reads as a working-directory change; say the path resolves from the plugin root while the working directory stays in the consuming repository (skills/vistack/SKILL.md, Host adapter)`);
+        fail(path, `line ${number}: "${sentence.slice(0, 70)}..." reads as a working-directory change; say the path resolves from the plugin root while the working directory stays in the consuming repository (skills/vistack/references/host-adapters.md)`);
       }
     }
   }

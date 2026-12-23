@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
-from .history import HistoryStore
+from .files import number
+from .history import HistoryStore, decision_of
+
+
+def _name(row: Mapping[str, Any], key: str) -> str:
+    return str(row.get(key) or "unknown")
 
 
 def feedback(path: str | Path, *, minimum_repeats: int = 3) -> dict[str, Any]:
@@ -17,19 +22,19 @@ def feedback(path: str | Path, *, minimum_repeats: int = 3) -> dict[str, Any]:
     for row in HistoryStore(path).iter_records():
         kind = row.get("kind")
         if kind == "decision":
-            decision = row.get("decision", {})
-            decisions[row.get("decision_id")] = (decision.get("action", "unknown"), decision.get("decision_type", "unknown"))
+            decision = decision_of(row)
+            decisions[str(row.get("decision_id"))] = (_name(decision, "action"), _name(decision, "decision_type"))
         elif kind == "human-override":
-            overrides.append((row.get("decision_id"), row.get("human_action", "unknown")))
+            overrides.append((str(row.get("decision_id")), _name(row, "human_action")))
         elif kind == "outcome":
-            outcomes[row.get("outcome", "unknown")] += 1
+            outcomes[_name(row, "outcome")] += 1
 
     by_type: defaultdict[str, Counter[str]] = defaultdict(Counter)
     by_pair: defaultdict[tuple[str, str], list[str]] = defaultdict(list)
     for decision_id, human in overrides:
         action, decision_type = decisions.get(decision_id, ("unknown", "unknown"))
         by_type[decision_type][human] += 1
-        by_pair[action, human].append(str(decision_id))
+        by_pair[action, human].append(decision_id)
     summary = {
         "decision_count": len(decisions),
         "override_count": len(overrides),
@@ -55,14 +60,6 @@ def feedback(path: str | Path, *, minimum_repeats: int = 3) -> dict[str, Any]:
     return {"summary": summary, "proposals": result}
 
 
-def analyze(path: str | Path) -> dict[str, Any]:
-    return feedback(path)["summary"]
-
-
-def proposals(path: str | Path, *, minimum_repeats: int = 3) -> list[dict[str, Any]]:
-    return feedback(path, minimum_repeats=minimum_repeats)["proposals"]
-
-
 def fork_summary(path: str | Path) -> dict[str, Any]:
     """How many forks each decision type saw, how many ran in code, and who answered them."""
 
@@ -70,9 +67,9 @@ def fork_summary(path: str | Path) -> dict[str, Any]:
     for row in HistoryStore(path).iter_records():
         if row.get("kind") != "decision":
             continue
-        decision = row.get("decision", {})
+        decision = decision_of(row)
         bucket = by_type.setdefault(
-            decision.get("decision_type", "unknown"),
+            _name(decision, "decision_type"),
             {"forks": 0, "sharp": 0, "split": 0, "confidence_sum": 0.0, "backends": Counter()},
         )
         # Records written before the fork field existed count as neither.
@@ -80,8 +77,9 @@ def fork_summary(path: str | Path) -> dict[str, Any]:
         bucket["forks"] += 1
         if fork in ("sharp", "split"):
             bucket[fork] += 1
-        bucket["confidence_sum"] += float(decision.get("confidence", 0.0) or 0.0)
-        bucket["backends"][decision.get("backend", "unknown")] += 1
+        confidence = number(decision.get("confidence"))
+        bucket["confidence_sum"] += confidence if 0.0 <= confidence <= 1.0 else 0.0
+        bucket["backends"][_name(decision, "backend")] += 1
     for bucket in by_type.values():
         bucket["mean_confidence"] = round(bucket.pop("confidence_sum") / bucket["forks"], 4)
         bucket["sharp_rate"] = round(bucket["sharp"] / bucket["forks"], 4)

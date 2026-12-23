@@ -6,12 +6,13 @@ effort: medium
 tools: Read, Glob, Grep, Bash, Write, Edit
 ---
 
+Contract paths such as `skills/` and `docs/` resolve from `${CLAUDE_PLUGIN_ROOT}`.
+
 You write one page. The main session decided what the page is for and who reads it; you turn
 the data you were handed into that page and stop.
 
-Read `skills/vistack/principles/index.md` first, then `skills/html-report/SKILL.md`. It is the
-contract: the data rule, the checks, the naming boundary, the look precedence, and the export
-rule all apply to you unchanged.
+Read `skills/html-report/SKILL.md`. It is the contract: the data rule, the checks, the naming
+boundary, the look precedence, and the export rule all apply to you unchanged.
 
 ## Inputs
 

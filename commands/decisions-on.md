@@ -1,6 +1,6 @@
 ---
 description: "Turn on the fork-layer decision models (Jev, Cloudflare, Ollama) for this consuming project"
-argument-hint: "[--ollama-model clef-flash|none] [--jev | --no-jev] [--cloudflare | --no-cloudflare] [--config <path>]"
+argument-hint: "[--ollama-model clef-flash|none] [--jev | --no-jev] [--cloudflare | --no-cloudflare] [--ollama-url <url>] [--config <path>]"
 ---
 
 # /vistack:decisions-on
@@ -24,8 +24,8 @@ argument-hint: "[--ollama-model clef-flash|none] [--jev | --no-jev] [--cloudflar
      machine. Measured on an Apple M3 Pro with 36 GB:
      - 10.9 GB on disk and 14.2 GB of memory while loaded, about 7 s to load;
      - about 1 s per split fork it answers;
-     - on the 108 labelled scenarios it settled 7 of 10 split forks, none wrong, at its
-       0.85 threshold.
+     - on 2026-10-05, over the 108 labelled scenarios the set held then, it settled 7 of 10
+       split forks, none wrong, at its 0.85 threshold.
 
      When `ollama.supported` is empty, say that choosing it first runs
      `ollama pull clef-flash`, about 11 GB. When `ollama.version_ok` is false, say that it
@@ -51,8 +51,11 @@ argument-hint: "[--ollama-model clef-flash|none] [--jev | --no-jev] [--cloudflar
    - `jev`: `enabled`, `key`, `refused` (never a key value);
    - `cloudflare`: `enabled`, `token`, `account`, `budget.used`, `budget.remaining`,
      `budget.resets_at` (never a credential value);
-   - the top-level `hint`, when there is one. It names settings left over from removed
-     decision tiers and how to clear them.
+   - `approval.ignored`, when it is not empty: settings only the project's switch file names.
+     Show the user the `hint`, which holds the command that approves them. Never run it, or add
+     `--jev`, `--cloudflare`, or `--ollama-url`, unless the user asked for that tier or URL;
+   - the top-level `hint`, when there is one. It names ignored settings, a settings problem, or
+     settings left over from removed decision tiers, and how to fix each.
 
 The switch is written to the host's state root, `.claude/vistack/decisions.json` under
 Claude Code; an earlier `laya.json` there is read once and replaced. `--ollama-model none`
@@ -64,4 +67,6 @@ decision state to TypeSafe. `--cloudflare` opts it into Workers AI
 `@cf/cloudflare/clef-flash`, which sends the same state to Cloudflare, inside the free daily
 Neurons, with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` read from the environment.
 Credentials alone do not opt in, and `--no-cloudflare` turns the tier off. Ollama keeps the
-state on the machine. Without `--jev` or `--cloudflare`, `decisions on` never adds a cloud tier.
+state on the machine unless `--ollama-url` names another one. Without `--jev` or `--cloudflare`,
+`decisions on` never adds a cloud tier. A tier the user approved earlier comes back when the
+switch is turned on again.

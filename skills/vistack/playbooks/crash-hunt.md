@@ -15,8 +15,10 @@ app or the disposable database running.
    record each path read in the ledger. Their conventions win over this playbook, except the
    hard limits in `skills/crash-hunt/SKILL.md`.
 3. List the open PRs on `claude/*` branches and the `claude/*` PRs closed unmerged in the last
-   30 days, and record their `claude/crash-<slug>` branches; a crash whose slug matches one is
-   not new (`skills/crash-hunt/references/crash.md`, When a crash is new). Read
+   30 days, keeping only those that pass the author and repository test in
+   `skills/vistack/playbooks/maintenance.md`, step 3, and record their `claude/crash-<slug>`
+   branches; a crash whose slug matches one is not new
+   (`skills/crash-hunt/references/crash.md`, When a crash is new). Read
    `<state-root>/crash-hunt/known.jsonl` for each signature's first seen, last seen, and picked
    state. It is history and excludes nothing.
 4. Create a detached worktree at the base branch head, `<worktree-root>/crash-hunt-<run-id>`,
@@ -79,8 +81,8 @@ app or the disposable database running.
     regression test's failing-then-passing output, the replay before and after, and the proof
     commit. The text follows the External naming boundary in
     `skills/vistack/principles/index.md`.
-15. Run `health-check` (`agents/health-check.md`) to confirm the regression test fails when the
-    fix is absent. Route a defect back to the slice owner and return to step 13.
+15. Run `health-check`, briefed by `skills/coordinate/references/health-check.md`. The captured
+    failure is step 12's. Route a defect back to the slice owner and return to step 13.
 16. Render the run report with `skills/html-report/SKILL.md` from the state, the ledger, and the
     evidence under `<state-root>/crash-hunt/<run-id>/`.
 17. Run the advisor `done` checkpoint on the PR, the proof, and the run report

@@ -8,15 +8,15 @@ The terminal state is merge-ready draft PRs. It never merges.
 1. Confirm the groomed ticket, checkable finish predicate, verification target, and
    credential path. Missing inputs route to the matching fence.
 2. Confirm the git realm and base branch. Do not add or fetch an unapproved remote.
-3. Run the readiness gate. Dispatch `groomer` for reversible omissions and re-gate. A product
-   decision is FENCE 2.
-4. Dispatch `analyst` for the cited impact map and coverage gaps.
-5. Dispatch `planner` for slices at most 500 changed lines, independent checks, file
-   ownership, dependencies, and the conflict matrix.
-6. Run the advisor `plan` checkpoint on the impact map, slices, tiers, and conflict matrix
-   before dispatch (`skills/advisor/SKILL.md`). Apply or rebut each point with evidence.
-7. Resolve host paths. Create state and ledger records before dispatch. Record the objective,
+3. Resolve host paths. Create state and ledger records before dispatch. Record the objective,
    permissions, escape hatch, and one monitor owner.
+4. Run the readiness gate. Dispatch `groomer` for reversible omissions and re-gate. A product
+   decision is FENCE 2.
+5. Dispatch `analyst` for the cited impact map and coverage gaps.
+6. Dispatch `planner` for slices at most 500 changed lines, independent checks, file
+   ownership, dependencies, and the conflict matrix.
+7. Run the advisor `plan` checkpoint on the impact map, slices, tiers, and conflict matrix
+   before dispatch (`skills/advisor/SKILL.md`). Apply or rebut each point with evidence.
 8. Establish exactly one monitor and verify it is live. Do not dispatch while this startup
    gate is unproven.
 9. Create one worktree per eligible slice. Assert directory count equals in-flight slice
@@ -32,9 +32,9 @@ The terminal state is merge-ready draft PRs. It never merges.
     before opening when the diff is too large or carries multiple concerns.
 13. Dispatch a background `qa-verifier` lane against each PR's own target
     (`skills/coordinate/SKILL.md`, QA lanes) to capture evidence at every assertion point.
-14. Once the QA lane completes, run `health-check` against acceptance criteria, diff hunks,
-    QA scenarios, and screenshots.
-    Route every defect to its owning slice.
+14. Once the QA lane completes, run `health-check`, briefed by
+    `skills/coordinate/references/health-check.md`, against acceptance criteria, diff hunks,
+    QA scenarios, and screenshots. Route every defect to its owning slice.
 15. Clear review automation comments and re-run affected checks after every new head.
 16. Update state, ledger, and session record on every transition. Record skips explicitly.
 17. At every monitor pass, reconcile state with branches, worktrees, PRs, and agent status.

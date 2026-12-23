@@ -39,7 +39,7 @@ Record the result in the state file:
   the next ADR number serializes two slices. The planner puts them in the writable list of a
   slice dispatched after the others report (the last wave), or of a glossary-only slice at the
   end when every slice runs in one wave.
-- A slice that adds, renames, or retires a domain term reports it in its report's Facts, and
+- A slice that adds, renames, or retires a domain term reports it under Decisions, and
   a term the user settles in the thread while the run is open counts the same. The
   coordinator lists every such term change in the owner's brief, and the owner applies it in
   the format of `skills/understanding-with-docs/references/glossary-format.md`. A change that

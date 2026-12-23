@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1120" fill="#f6f8fb"/>
+
+  <!-- Header -->
+  <rect x="0" y="0" width="1600" height="132" fill="#0f172a"/>
+  <text x="48" y="58" fill="#ffffff" font-size="38" font-weight="700">viStack 0.41.0 — one decision layer, split into focused pieces</text>
+  <text x="48" y="98" fill="#cbd5e1" font-size="21">Deck hook engine · Laya decision modules · Hardened PR review, QA video, and host bridges</text>
+  <rect x="1338" y="38" width="212" height="52" rx="26" fill="#1d4ed8"/>
+  <text x="1444" y="71" fill="#ffffff" font-size="22" font-weight="700" text-anchor="middle">245 files changed</text>
+
+  <!-- Column 1: Deck -->
+  <rect x="40" y="162" width="480" height="916" rx="18" fill="#ffffff" filter="url(#shadow)"/>
+  <rect x="40" y="162" width="480" height="58" rx="18" fill="#1d4ed8"/>
+  <rect x="40" y="200" width="480" height="20" fill="#1d4ed8"/>
+  <text x="64" y="201" fill="#ffffff" font-size="25" font-weight="700">1 · Deck hook engine (hooks/)</text>
+
+  <rect x="68" y="244" width="424" height="96" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="2"/>
+  <text x="90" y="278" fill="#1e3a8a" font-size="21" font-weight="700">register.tsx — wiring only</text>
+  <text x="90" y="306" fill="#334155" font-size="18">Event registration stays here; logic moved out.</text>
+  <text x="90" y="330" fill="#1d4ed8" font-size="18" font-weight="700">2,770 lines -> 105 lines</text>
+
+  <line x1="280" y1="340" x2="280" y2="370" stroke="#64748b" stroke-width="2.5"/><polygon points="280,380 272,366 288,366" fill="#64748b"/>
+
+  <rect x="68" y="382" width="424" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="90" y="416" fill="#0f172a" font-size="21" font-weight="700">hooks/engine/ — 25 event modules</text>
+  <text x="90" y="446" fill="#334155" font-size="18">session · agent · tool · turn handlers</text>
+  <text x="90" y="472" fill="#334155" font-size="18">queue · timers · jobs · forks · monitors</text>
+  <text x="90" y="498" fill="#334155" font-size="18">review-watch · advisor · pane · workflow</text>
+  <text x="90" y="522" fill="#64748b" font-size="16">+ defaults, events, facts, git, host, comms</text>
+
+  <line x1="280" y1="540" x2="280" y2="570" stroke="#64748b" stroke-width="2.5"/><polygon points="280,580 272,566 288,566" fill="#64748b"/>
+
+  <rect x="68" y="582" width="424" height="160" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="90" y="616" fill="#0f172a" font-size="21" font-weight="700">hooks/lib/ — pure helpers</text>
+  <text x="90" y="646" fill="#334155" font-size="18">monitors split into calls, ends, row, sources</text>
+  <text x="90" y="672" fill="#334155" font-size="18">new: cron · read · seat-guard</text>
+  <text x="90" y="698" fill="#334155" font-size="18">trimmed: jev · history · theme · workflow</text>
+  <text x="90" y="724" fill="#64748b" font-size="16">no I/O hidden in the event layer</text>
+
+  <rect x="68" y="766" width="424" height="128" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="2"/>
+  <text x="90" y="800" fill="#065f46" font-size="21" font-weight="700">New deck tests</text>
+  <text x="90" y="828" fill="#047857" font-size="18">queue · stop · cells · history · seat-guard</text>
+  <text x="90" y="854" fill="#047857" font-size="18">monitor-merge · expanded monitors</text>
+  <text x="90" y="880" fill="#065f46" font-size="16">session test harness in tests/support/</text>
+
+  <rect x="68" y="918" width="424" height="132" rx="12" fill="#fff7ed" stroke="#fdba74" stroke-width="2"/>
+  <text x="90" y="952" fill="#9a3412" font-size="21" font-weight="700">Decisions tab</text>
+  <text x="90" y="980" fill="#7c2d12" font-size="18">Deck reads forks from the shared decision history.</text>
+  <text x="90" y="1006" fill="#7c2d12" font-size="18">Fork queue runs on the timer, not in hooks.</text>
+  <text x="90" y="1032" fill="#9a3412" font-size="16">docs: deck.md · deck-decisions.md</text>
+
+  <!-- Column 2: Laya -->
+  <rect x="560" y="162" width="480" height="916" rx="18" fill="#ffffff" filter="url(#shadow)"/>
+  <rect x="560" y="162" width="480" height="58" rx="18" fill="#6d28d9"/>
+  <rect x="560" y="200" width="480" height="20" fill="#6d28d9"/>
+  <text x="584" y="201" fill="#ffffff" font-size="25" font-weight="700">2 · Laya decision layer (laya/)</text>
+
+  <rect x="588" y="244" width="424" height="82" rx="12" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="2"/>
+  <text x="610" y="278" fill="#5b21b6" font-size="21" font-weight="700">One typed contract, split by concern</text>
+  <text x="610" y="306" fill="#334155" font-size="18">CLI · JSONL server · OpenCode tool · schema.py</text>
+
+  <line x1="800" y1="326" x2="800" y2="352" stroke="#64748b" stroke-width="2.5"/><polygon points="800,362 792,348 808,348" fill="#64748b"/>
+
+  <rect x="588" y="366" width="200" height="112" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="688" y="400" fill="#0f172a" font-size="19" font-weight="700" text-anchor="middle">Planning</text>
+  <text x="608" y="430" fill="#334155" font-size="17">policy_planning.py</text>
+  <text x="608" y="454" fill="#64748b" font-size="15">fork · evidence · action</text>
+
+  <rect x="812" y="366" width="200" height="112" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="912" y="400" fill="#0f172a" font-size="19" font-weight="700" text-anchor="middle">Running</text>
+  <text x="832" y="430" fill="#334155" font-size="17">policy_running.py</text>
+  <text x="832" y="454" fill="#64748b" font-size="15">gates · fallback · outputs</text>
+
+  <line x1="800" y1="478" x2="800" y2="504" stroke="#64748b" stroke-width="2.5"/><polygon points="800,514 792,500 808,500" fill="#64748b"/>
+
+  <rect x="588" y="518" width="424" height="112" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="610" y="552" fill="#0f172a" font-size="21" font-weight="700">Support modules</text>
+  <text x="610" y="580" fill="#334155" font-size="18">routing · redaction · gates · tiers · history</text>
+  <text x="610" y="606" fill="#334155" font-size="18">state · evidence · outages · approvals · files</text>
+  <text x="610" y="626" fill="#64748b" font-size="15">answers · endpoints · draft · climb · tier_report</text>
+
+  <rect x="588" y="652" width="424" height="214" rx="12" fill="#faf5ff" stroke="#d8b4fe" stroke-width="2"/>
+  <text x="610" y="686" fill="#6b21a8" font-size="21" font-weight="700">Tier ladder for split forks</text>
+  <text x="610" y="720" fill="#334155" font-size="18">1 · deterministic policy (code)</text>
+  <text x="610" y="748" fill="#334155" font-size="18">2 · Jev (TypeSafe System One)</text>
+  <text x="610" y="776" fill="#334155" font-size="18">3 · Cloudflare Workers AI</text>
+  <text x="610" y="804" fill="#334155" font-size="18">4 · Ollama local model</text>
+  <text x="610" y="840" fill="#7e22ce" font-size="16">Each tier opt-in · confidence floor · explicit fallback reasons</text>
+
+  <rect x="588" y="888" width="424" height="162" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="2"/>
+  <text x="610" y="922" fill="#065f46" font-size="21" font-weight="700">Tests for the hard edges</text>
+  <text x="610" y="950" fill="#047857" font-size="18">hostile values · redaction bounds · state files</text>
+  <text x="610" y="976" fill="#047857" font-size="18">outages · project approval · history lookup</text>
+  <text x="610" y="1002" fill="#047857" font-size="18">endpoints · Jev · exit rules · route misfires</text>
+  <text x="610" y="1028" fill="#065f46" font-size="16">docs: decision-schema · decision-tiers</text>
+
+  <!-- Column 3: Review / QA / Hosts -->
+  <rect x="1080" y="162" width="480" height="916" rx="18" fill="#ffffff" filter="url(#shadow)"/>
+  <rect x="1080" y="162" width="480" height="58" rx="18" fill="#0f766e"/>
+  <rect x="1080" y="200" width="480" height="20" fill="#0f766e"/>
+  <text x="1104" y="201" fill="#ffffff" font-size="25" font-weight="700">3 · Review, QA &amp; hosts</text>
+
+  <rect x="1108" y="244" width="424" height="194" rx="12" fill="#f0fdfa" stroke="#5eead4" stroke-width="2"/>
+  <text x="1130" y="278" fill="#115e59" font-size="21" font-weight="700">review-pr hardening</text>
+  <text x="1130" y="308" fill="#334155" font-size="18">neutralize-checkout.mjs</text>
+  <text x="1130" y="332" fill="#475569" font-size="16">renames injected CLAUDE.md / AGENTS.md /</text>
+  <text x="1130" y="354" fill="#475569" font-size="16">.mcp.json; removes links escaping checkout</text>
+  <text x="1130" y="388" fill="#334155" font-size="18">outgoing-secrets.mjs</text>
+  <text x="1130" y="412" fill="#475569" font-size="16">refuses review text that looks like a secret</text>
+
+  <rect x="1108" y="456" width="424" height="186" rx="12" fill="#f0fdfa" stroke="#5eead4" stroke-width="2"/>
+  <text x="1130" y="490" fill="#115e59" font-size="21" font-weight="700">QA video workflow</text>
+  <text x="1130" y="520" fill="#334155" font-size="18">doctor · login · record · finish · check</text>
+  <text x="1130" y="548" fill="#475569" font-size="16">OTP login without recording credentials</text>
+  <text x="1130" y="572" fill="#475569" font-size="16">MP4 / GIF / slideshow / contact sheet</text>
+  <text x="1130" y="596" fill="#475569" font-size="16">per-PR evidence folders, git-ignored</text>
+  <text x="1130" y="620" fill="#0f766e" font-size="16">OpenCode bridge: VISTACK_ROOT + 15 min cap</text>
+
+  <rect x="1108" y="660" width="424" height="180" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="1130" y="694" fill="#0f172a" font-size="21" font-weight="700">review-watch &amp; health</text>
+  <text x="1130" y="724" fill="#334155" font-size="18">Stricter responder briefs and scan</text>
+  <text x="1130" y="752" fill="#334155" font-size="18">run-healthcheck.sh syntax-checked</text>
+  <text x="1130" y="780" fill="#334155" font-size="18">worktree-audit · visualizer page tests</text>
+  <text x="1130" y="808" fill="#334155" font-size="18">Grok Build manifest wired into docs</text>
+
+  <rect x="1108" y="858" width="424" height="192" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="2"/>
+  <text x="1130" y="892" fill="#1e3a8a" font-size="21" font-weight="700">Hosts &amp; docs</text>
+  <text x="1130" y="922" fill="#334155" font-size="18">Claude Code · Codex · Grok Build · OpenCode</text>
+  <text x="1130" y="952" fill="#334155" font-size="18">New guides: development, project-setup,</text>
+  <text x="1130" y="976" fill="#334155" font-size="18">qa-video, decision-schema, decision-tiers,</text>
+  <text x="1130" y="1000" fill="#334155" font-size="18">deck-decisions</text>
+  <text x="1130" y="1030" fill="#1d4ed8" font-size="16">Version 0.40.1 -> 0.41.0 in 3 manifests + README</text>
+
+  <!-- bottom hint -->
+  <text x="800" y="1104" fill="#64748b" font-size="15" text-anchor="middle">Advisory only: every decision layer returns typed evidence, alternatives, risks, confidence, and a sharp/split fork</text>
+</svg>

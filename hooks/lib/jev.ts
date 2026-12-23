@@ -3,6 +3,7 @@
 // the model the matching agent file pins, so the suggestion and viStack's own dispatch agree.
 import { TIER_SELECTION, sliceLikeOf, sortByType } from './fork-types'
 import { fit } from './format'
+import { number, parseObject, record, text } from './read'
 
 import type { DeckForkLayer, DeckForkType, DeckLadderStep, DeckPick, DeckPickStatus, DeckTurn } from '../../types'
 
@@ -67,24 +68,7 @@ const NOTE_CAP = 60
 
 const REJECTION = /gate|below|malformed|invalid|rejected|not available in the context|missing typed/i
 
-export const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
-
-export const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
-
-const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
-
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
-
-export const parseObject = (stdout: string): Record<string, unknown> | null => {
-  try {
-    const value: unknown = JSON.parse(stdout)
-
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
-  } catch {
-    return null
-  }
-}
 
 export const decisionContext = (request: string, source: string): string =>
   JSON.stringify({
@@ -341,20 +325,34 @@ export const forkLayerOf = (base: Pick<DeckForkLayer, 'readAt' | 'mode' | 'scrip
   return status === null ? { ...base, error: ran.exitCode === 0 ? 'parse failed' : failureOf(ran.exitCode, ran.stderr) } : { ...base, ...status }
 }
 
-// The engine joins one "<tier> unavailable or rejected: <reason>" per failed tier with "; ";
-// a reason may itself hold "; ", so each runs to the next tier's marker.
-const reasonsOf = (fallbackReason: string | undefined): Map<string, string> => {
+// The engine joins one segment per tier that settled nothing with "; " (laya/tier_report.py):
+// "<tier> unavailable: <reason>", "<tier> answered below its limit: <reason>", "<tier> answered but
+// was not used: <reason>", or "<tier> answered '<exit>' to <question> at N, so the main session
+// decides". History rows before 0.41.0 read "<tier> unavailable or rejected: <reason>" for all
+// four. A reason may itself hold "; ", so each runs to the next tier's marker.
+const SEGMENT = /(?:^|; )([\w:.-]+) (?:unavailable(?: or rejected)?: |answered (?:below its limit|but was not used): |(?=answered '))/g
+const EXIT = /^answered (?=')/
+
+type TierReason = { note: string; outcome: DeckLadderStep['outcome'] }
+
+const reasonsOf = (fallbackReason: string | undefined): Map<string, TierReason> => {
   const source = fallbackReason ?? ''
-  const marker = /(?:^|; )([\w:.-]+) unavailable or rejected: /g
-  const marks: { tier: string; start: number; end: number }[] = []
-  let match = marker.exec(source)
+  const marks = [...source.matchAll(SEGMENT)].map(match => ({
+    end: match.index + match[0].length,
+    isAnswer: match[0].includes(' answered '),
+    start: match.index,
+    tier: match[1] ?? '',
+  }))
 
-  while (match !== null) {
-    marks.push({ end: match.index + match[0].length, start: match.index, tier: match[1] ?? '' })
-    match = marker.exec(source)
-  }
+  return new Map(
+    marks.map((mark, index): [string, TierReason] => {
+      const reason = source.slice(mark.end, marks[index + 1]?.start ?? source.length).trim()
 
-  return new Map(marks.map((mark, index) => [mark.tier, source.slice(mark.end, marks[index + 1]?.start ?? source.length).trim()]))
+      return EXIT.test(reason) && reason.endsWith('so the main session decides')
+        ? [mark.tier, { note: reason.replace(EXIT, ''), outcome: 'answered' }]
+        : [mark.tier, { note: reason, outcome: mark.isAnswer || REJECTION.test(reason) ? 'rejected' : 'unavailable' }]
+    }),
+  )
 }
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -390,7 +388,7 @@ export const ladderOf = (
       return isModelAnswer ? { note: 'split', outcome: 'answered', tier } : { outcome: 'answered', tier }
     }
     if (reason !== undefined) {
-      return { note: fit(reason, NOTE_CAP), outcome: REJECTION.test(reason) ? 'rejected' : 'unavailable', tier }
+      return { note: fit(reason.note, NOTE_CAP), outcome: reason.outcome, tier }
     }
     if (index === answeredAt && isModelAnswer) {
       return agreed === null ? { outcome: 'answered', tier } : { note: `at ${agreed[1] ?? ''}`, outcome: 'agreed', tier }

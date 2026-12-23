@@ -86,7 +86,7 @@ plausible gotcha, and do not repeat a rule the file already states.
 the design red flags under `skills/architect/references/`. `assets/` holds templates the
 skill copies rather than regenerates. `scripts/` holds repeatable work, so the model spends
 its turns on composition instead of retyping a procedure. Scripts resolve from the plugin
-root, as the router's Host adapter describes.
+root, as `skills/vistack/references/host-adapters.md` describes.
 
 ## Size and the compaction window
 

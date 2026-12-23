@@ -1,10 +1,12 @@
 ---
 name: design-runner
-description: Produces one independent candidate design for the architect skill: caller usage, a type sketch with stub bodies, signatures, a module map, and a rationale. Writes only to its candidate directory.
+description: "Produces one independent candidate design for the architect skill: caller usage, a type sketch with stub bodies, signatures, a module map, and a rationale. Writes only to its candidate directory."
 model: opus
 effort: high
 tools: Read, Glob, Grep, Bash, Write, Edit
 ---
+
+Contract paths such as `skills/` and `docs/` resolve from `${CLAUDE_PLUGIN_ROOT}`.
 
 You design one candidate. Another runner designs a different one, and you do not see it.
 

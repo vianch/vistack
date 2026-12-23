@@ -499,58 +499,70 @@ const isWide = (code: number): boolean =>
   (code >= 0x20000 && code <= 0x3fffd) ||
   WIDE_BMP.some(([low, high]) => code >= low && code <= high)
 
+const FIRST_RANGED = 0x0300
+
+const ZWJ = 0x200d
+
+const EMOJI_STYLE = 0xfe0f
+
+const ASTRAL = 0x10000
+
 // Terminal cells one code point takes; a text-style symbol followed by U+FE0F turns wide.
-const widthAt = (points: readonly number[], index: number): number => {
-  const code = points[index] ?? 0
-
-  if (isZeroWidth(code)) {
-    return 0
+const widthOf = (code: number, next: number | undefined): number => {
+  // Every zero-width and wide range starts at U+0300 or later.
+  if (code >= FIRST_RANGED) {
+    if (isZeroWidth(code)) {
+      return 0
+    }
+    if (isWide(code)) {
+      return 2
+    }
   }
-  if (isWide(code)) {
-    return 2
-  }
 
-  return points[index + 1] === 0xfe0f ? 2 : 1
+  return next === EMOJI_STYLE ? 2 : 1
 }
 
-export const cells = (text: string): number => {
-  const points = Array.from(text, char => char.codePointAt(0) ?? 0)
+const cellsUpTo = (text: string, limit: number): number => {
   let total = 0
+  let before = 0
 
-  for (let index = 0; index < points.length; index += 1) {
+  for (let index = 0; index < text.length && total <= limit; ) {
+    const code = text.codePointAt(index) ?? 0
+
+    index += code < ASTRAL ? 1 : 2
     // A ZWJ sequence draws as one glyph: only its first member counts.
-    if (points[index - 1] === 0x200d) {
-      continue
+    if (before !== ZWJ) {
+      total += widthOf(code, text.codePointAt(index))
     }
-    total += widthAt(points, index)
+    before = code
   }
 
   return total
 }
 
+export const cells = (text: string): number => cellsUpTo(text, Number.POSITIVE_INFINITY)
+
+// Reads no further than the first code point past `width`, so a huge string costs what it shows.
+export const isWithin = (text: string, width: number): boolean => cellsUpTo(text, width) <= width
+
 // The longest prefix of `text` that fits in `width` cells, never splitting a code point.
 export const clip = (text: string, width: number): string => {
   let used = 0
-  let out = ''
-  const chars = Array.from(text)
+  let end = 0
 
-  for (let index = 0; index < chars.length; index += 1) {
-    const char = chars[index] ?? ''
-    const next = chars[index + 1] ?? ''
-    const size = cells(char + (next === '️' ? next : ''))
+  while (end < text.length) {
+    const code = text.codePointAt(end) ?? 0
+    const after = end + (code < ASTRAL ? 1 : 2)
+    const next = text.codePointAt(after)
 
-    if (used + size > width) {
+    used += widthOf(code, next)
+    if (used > width) {
       break
     }
-    used += size
-    out += char
-    if (next === '️') {
-      out += next
-      index += 1
-    }
+    end = next === EMOJI_STYLE ? after + 1 : after
   }
 
-  return out
+  return text.slice(0, end)
 }
 
 export const padEnd = (text: string, width: number): string => text + ' '.repeat(Math.max(0, width - cells(text)))

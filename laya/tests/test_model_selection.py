@@ -6,6 +6,7 @@ import unittest
 from laya.engine import DecisionEngine
 from laya.model_selection import PINNED_ROLES, RUNGS, SeatLeak, resolved, rung_of, roster
 from laya.seat_model import SEAT_ROLES, is_fable
+from laya.tests.support import Answering, engine_with
 
 MAX_UP = {
     "retries": 9,
@@ -17,14 +18,6 @@ MAX_UP = {
     "acceptance_criteria": [f"criterion {index}" for index in range(10)],
 }
 MAX_DOWN = {"estimated_changed_lines": 10, "pattern": "lib/date.test.ts:3"}
-
-
-def fake_model(answers):
-    class FakeBackend:
-        def predict(self, state, questions):
-            return {"answers": answers}
-
-    return FakeBackend()
 
 
 def model_context(role, request, retries=0, **task):
@@ -41,9 +34,7 @@ def decide(context):
 
 
 def refined(context, move, confidence=0.95):
-    engine = DecisionEngine(backend="ollama", ollama_model="clef-flash")
-    engine._backend = fake_model({"rung": {"type": "choice", "choice": move, "confidence": confidence}})
-    return engine.decide(context)
+    return engine_with(Answering({"rung": {"type": "choice", "choice": move, "confidence": confidence}})).decide(context)
 
 
 def picked(result):

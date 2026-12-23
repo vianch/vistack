@@ -24,8 +24,8 @@ uses `skills/html-report/SKILL.md` directly for its run report and does not rout
    loads, readable in both themes, no horizontal scroll at phone width, every number traced
    to a source named in the footer, every in-page anchor resolving, and export buttons on any
    page whose controls change state.
-6. Deliver per host as the skill's Delivery section says: the local file always, and on
-   Claude Code with the Artifact tool, the published artifact form unless the page holds
-   a secret. The main session records `report-rendered` with the path and `report-published`
-   with the URL; `report-writer` only returns the path.
+6. Deliver per host as the skill's Delivery section says: the local file always, and the
+   published artifact form only when the user asked for it and the page holds no secret. The
+   main session records `report-rendered` with the path and `report-published` with the URL;
+   `report-writer` only returns the path.
 7. Report the path, or the link, in one line.

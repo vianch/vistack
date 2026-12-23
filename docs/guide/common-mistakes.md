@@ -91,7 +91,7 @@ with `scripts/sync-installed.sh`.
 `autopilot-stack`, which needs a groomed ticket, and words inside pasted text do not name
 the work. The fork layer returned `autopilot-stack` at 0.9 for three unattended requests
 that named no ticket (decisions `dec_bfa0c4d783a443e2`, `dec_e5225e05d640459b`,
-`dec_ef23825075634f56`), because its `_AUTOPILOT` pattern in `laya/policy.py` matched the
+`dec_ef23825075634f56`), because its autopilot pattern, now in `laya/routing.py`, matched the
 word with no groomed-ticket check. It returned `bug-fix` at 0.856 for a request to create a
 skill whose pasted text said "crashes" and "fix it" (`dec_3b0debee39d64d0c`). Check the route's Match-when text in router Step 2 before
 taking the pick; the fork's answer is advisory.
@@ -105,9 +105,9 @@ review has not started and whose conflicts are growing. Raise its PR the moment 
 
 **Writing the state file at the end.** The state file exists so a session can die without
 taking the run with it. Written at the end, it is absent exactly when it is needed. Write it
-on every transition, before the ledger row and before the session comment.
+on every transition, before the ledger row and before the status comment.
 
-**Appending a second session comment.** Two comments split the truth and the older one starts
+**Appending a second status comment.** Two comments split the truth and the older one starts
 lying immediately. Upsert by matching the title line.
 
 **Escalating a blocker as a question.** FENCE 1 arrives as a dossier: every hypothesis, the

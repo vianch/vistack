@@ -7,6 +7,9 @@ argument-hint: "<what you observed or want>. Done means <checkable condition>. K
 
 Invoke the `vistack` skill and follow it as executable instructions, starting at Step 0.
 
+Contract paths such as `skills/...` resolve from `${CLAUDE_PLUGIN_ROOT}`. Put that root for a
+literal `CLAUDE_PLUGIN_ROOT` in any file you read.
+
 The request is `$ARGUMENTS`. If it is empty, ask for one sentence describing what was
 observed or wanted, and a finish condition — then continue. Do not enumerate the skills
 available; the router matches the playbook.

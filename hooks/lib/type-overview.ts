@@ -1,6 +1,7 @@
 import { NOT_A_SLICE, TYPE_LABELS, isNotSlice, pickType, sliceLikeOf } from './fork-types'
 import { fit } from './format'
-import { parseObject, pickStatus, record, text } from './jev'
+import { pickStatus } from './jev'
+import { parseObject, record, text } from './read'
 
 import type { DeckForkType, DeckHistoryTally, DeckPick, DeckTypeTally } from '../../types'
 

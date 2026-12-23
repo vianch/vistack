@@ -17,11 +17,21 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 from laya import cli
-from laya.cloudflare import DEFAULT_DAILY_CAP, FREE_NEURONS_PER_DAY, NEURONS_PER_M_INPUT, NeuronBudget, daily_cap, estimate_neurons, neurons
+from laya.cloudflare import (
+    DEFAULT_DAILY_CAP,
+    FREE_NEURONS_PER_DAY,
+    NEURONS_PER_M_INPUT,
+    REFUSAL_COOLDOWN_S,
+    NeuronBudget,
+    daily_cap,
+    estimate_neurons,
+    neurons,
+)
 from laya.config import read_settings, write_enabled
-from laya.engine import DecisionEngine, _Unavailable
+from laya.engine import DecisionEngine
 from laya.errors import InferenceTimeout, LayaUnavailable
 from laya.system_one import CloudflareBackend, probe_cloudflare
+from laya.tiers import UnavailableTier
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -205,7 +215,7 @@ class CapTests(CloudflareCase):
                 call.assert_not_called()
                 name, tier = engine.ladder()[0]
                 self.assertEqual(name, "cloudflare:clef-flash")
-                self.assertIsInstance(tier, _Unavailable)
+                self.assertIsInstance(tier, UnavailableTier)
                 self.assertIn("10,000", tier.reason)
                 self.assertEqual(result.backend, "deterministic-fallback")
 
@@ -229,6 +239,25 @@ class RefusalTests(CloudflareCase):
         call.assert_not_called()
         self.now = datetime(2026, 10, 6, 0, 0, 1, tzinfo=timezone.utc)
         self.assertEqual(self.sends(), 1)
+
+    def test_a_hold_longer_than_its_rule_allows_is_not_believed(self):
+        now = self.now.timestamp()
+        reset = datetime(2026, 10, 6, tzinfo=timezone.utc).timestamp()
+        for field, until, held in (
+            ("refused_until", now + REFUSAL_COOLDOWN_S, True),
+            ("refused_until", now + REFUSAL_COOLDOWN_S + 60, False),
+            ("exhausted_until", reset, True),
+            ("exhausted_until", reset + 60, False),
+        ):
+            with self.subTest(field, until=until - now):
+                budget = self.budget()
+                budget.path.write_text(json.dumps({budget.key: {field: until}}))
+                snapshot = budget.snapshot()
+                self.assertEqual(snapshot["exhausted"] or snapshot["refused"] is not None, held)
+                if held:
+                    self.assertRaises(LayaUnavailable, self.sends)
+                else:
+                    self.assertEqual(self.sends(), 1)
 
     def test_auth_and_paid_plan_refusals_cool_down_without_requests(self):
         refusals = (
@@ -339,7 +368,7 @@ class EngineTests(CloudflareCase):
         with patch.dict(os.environ, {"VISTACK_LAYA_CLOUDFLARE_TIMEOUT_MS": "7000"}):
             self.assertEqual(DecisionEngine(backend="cloudflare").ladder()[0][1].timeout_ms, 7000)
         with patch.dict(os.environ, {"VISTACK_LAYA_CLOUDFLARE_TIMEOUT_MS": "soon"}):
-            self.assertIsInstance(DecisionEngine(backend="cloudflare").ladder()[0][1], _Unavailable)
+            self.assertIsInstance(DecisionEngine(backend="cloudflare").ladder()[0][1], UnavailableTier)
 
     def test_the_floor_holds_over_the_global_threshold(self):
         with patch("laya.system_one.urlopen", return_value=response(tier_answer(0.84))):
@@ -408,6 +437,15 @@ class CommandTests(CloudflareCase):
         probe.assert_called_once_with()
         self.assertEqual(report["cloudflare"]["probe"], {"ok": True, "latency_ms": 1.0})
 
+    def test_probe_calls_no_opted_in_tier_while_the_switch_is_off(self):
+        write_enabled(self.config, True, cloudflare=True)
+        write_enabled(self.config, False)
+        with patch("laya.system_one.probe_cloudflare", return_value={"ok": True}) as probe:
+            report = self.run_cli("decisions", "status", "--probe", "--config", self.config)
+        probe.assert_not_called()
+        self.assertEqual((report["enabled"], report["cloudflare"]["enabled"]), (False, True))
+        self.assertNotIn("probe", report["cloudflare"])
+
     def test_runtime_option_reaches_the_engine(self):
         args = cli.build_parser().parse_args(["decision", "tier-selection", "--cloudflare", "--config", self.config])
         self.assertEqual([name for name, _ in cli._engine(args).ladder()], ["cloudflare:clef-flash"])
@@ -457,13 +495,15 @@ class EvaluatorTests(CloudflareCase):
         scenarios = Path(self.directory.name) / "scenarios.jsonl"
         scenarios.write_text(json.dumps({"id": "split", "decision_type": "tier-selection", "context": SPLIT_FORK, "human_action": "mechanical"}))
         output = io.StringIO()
-        for argv in (["--backend", "cloudflare"], ["--backend", "auto", "--cloudflare"]):
+        for argv in (["--backend", "cloudflare"], ["--backend", "auto", "--cloudflare"], ["--backend", "cloudflare", "--raw"]):
             with self.subTest(argv=argv), patch("laya.system_one.urlopen", return_value=response(tier_answer())):
                 output.seek(0)
                 output.truncate()
                 with contextlib.redirect_stdout(output):
                     module.main([str(scenarios), *argv])
-                self.assertEqual(json.loads(output.getvalue())["scenarios"][0]["assisted_backend"], "cloudflare:clef-flash")
+                report = json.loads(output.getvalue())
+                self.assertEqual(report["scenarios"][0]["assisted_backend"], "cloudflare:clef-flash")
+                self.assertEqual(report.get("raw_accuracy"), 1.0 if "--raw" in argv else None)
 
 
 if __name__ == "__main__":

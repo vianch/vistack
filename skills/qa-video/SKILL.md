@@ -39,20 +39,9 @@ Every QA lane passes `--playwright <absolute path>` to `doctor`, `login`, and `r
 naming the consuming repository's `node_modules/playwright` or
 `node_modules/@playwright/test`. The lane runs from its evidence directory, and a monorepo
 can hoist a second Playwright whose browsers are not installed. Without the flag the script
-looks in this order and stops at the first hit:
-
-1. `QA_VIDEO_PLAYWRIGHT`. An explicit path that does not resolve is final, like
-   `--playwright`.
-2. The declared package (`project-root`). The nearest `package.json` at or above the
-   working directory that declares `playwright`, `@playwright/test`, or `playwright-core`
-   names the package, and it is looked up in each `node_modules` from that directory up. A
-   nearer copy that no `package.json` declares, such as a transitive or hoisted one, is
-   skipped and listed as `skipped` in `candidatesTried`. A declared package that is not
-   installed stops the search with that reason. Install the project's dependencies.
-3. Only when nothing declares Playwright: each `node_modules` from the working directory up,
-   nearest first (`cwd`, or `repo-root` for the directory that holds `.claude` or
-   `.codex`), then `NODE_PATH`, then the global module directories
-   (`QA_VIDEO_GLOBAL_MODULES` replaces that list).
+searches on its own, and `doctor` lists each place it looked in `playwright.candidatesTried`;
+`QA_VIDEO_PLAYWRIGHT` sets the path the flag would, and `QA_VIDEO_GLOBAL_MODULES` replaces the
+global directories searched last.
 
 ffmpeg, ffprobe, and ImageMagick come from `PATH`, then `/opt/homebrew/bin`,
 `/usr/local/bin`, and `/opt/local/bin` (`QA_VIDEO_TOOL_DIRS` replaces that list). Run
@@ -60,15 +49,15 @@ ffmpeg, ffprobe, and ImageMagick come from `PATH`, then `/opt/homebrew/bin`,
 
 | Host | How to run it |
 |---|---|
-| Claude Code | `node "${CLAUDE_PLUGIN_ROOT}/skills/qa-video/scripts/qa-video.mjs" <command> ...` |
+| Claude Code | `node "${CLAUDE_PLUGIN_ROOT}/skills/qa-video/scripts/qa-video.mjs" <command> ...`, with the plugin root you were given in place of a literal `CLAUDE_PLUGIN_ROOT` |
 | Codex | the same command with the installed plugin path in place of `${CLAUDE_PLUGIN_ROOT}`, in a `codex exec -C <lane dir>` QA lane with absolute `--playwright` and credential paths (`skills/coordinate/SKILL.md`, QA lanes) |
 | Grok Build | the same command with the installed plugin path; `.grok-plugin/plugin.json` loads this skill |
-| OpenCode | the `vistack_qa_video` tool from `integrations/opencode/vistack.js`, with `command` and `args_json` |
+| OpenCode | the `vistack_qa_video` tool from `integrations/opencode/vistack.js`, with `command` and `args_json`. `login` blocks the conversation until the code is written, so first give the user the path, `<out>/otp.txt` |
 
-Only the browser recording is guaranteed.
-Playwright writes a `.webm` without any system tool, using the `ffmpeg-<rev>` build in its
-browsers cache. MP4, GIF, slideshow, and contact sheet each need a tool that `doctor` must
-find first.
+Only the browser recording is guaranteed. Playwright writes a `.webm` without any system tool,
+using the `ffmpeg-<rev>` build in its browsers cache. That build encodes only VP8, so `finish`
+never uses it. MP4, GIF, slideshow, and contact sheet each need a tool that `doctor` must find
+first.
 
 ## Doctor
 
@@ -113,23 +102,9 @@ lanes and re-runs on a newer head from touching each other's evidence; `record` 
 
 ## Login and OTP
 
-Every login on the QA targets asks for a one-time password (OTP) after the password. The QA
-lane runs in the background and cannot ask the user, so the code passes through two files in
-the lane's `--out` directory:
-
-- The script writes `otp-request.json` when the scenario's `login` calls `otp({ hint })`.
-  It holds `{ "target", "hint", "requestedAt", "timeoutSeconds" }`, with `target` the origin
-  of `--url`. The script prints one line to stderr,
-  `OTP needed for <target>: write the code to <dir>/otp.txt (waiting up to <n> s)`.
-- The asker, which can reach the user, writes only the code to `<dir>/otp.txt`. Trailing
-  whitespace is ignored.
-- The script polls every second, reads `otp.txt`, deletes it at once, adds `answeredAt` to the
-  request, and returns the code to `login`.
-
-When no code arrives within `--otp-timeout` seconds (default 300), the script adds
-`timedOutAt` to the request, leaves no `otp.txt`, and exits 3. The exit codes are 0 ok,
-1 evidence or step failure, 2 usage or setup error (a `login` that throws is one), and 3 no
-OTP before `--otp-timeout`.
+`skills/qa-verify/SKILL.md` (OTP handshake) owns who sends, asks, writes, and waits. `login`
+and `record` exit 0 ok, 1 evidence or step failure, 2 usage or setup error (a `login` that
+throws is one), and 3 no OTP before `--otp-timeout`.
 
 Run `login` once per run per target.
 `login --scenario <dir>/<scenario>.mjs --out <dir> --url <target> --playwright <path>` saves the session to
@@ -229,27 +204,12 @@ Write edited output next to the original. Never overwrite the recorded evidence.
 
 ## Gotchas
 
-- The frame-capture sample this skill was built from waited `Math.round(1/30)` seconds
-  between screenshots, which is `0`. Its loop count was `DURATION / 0`, which is
-  `Infinity`. It also held every frame in memory before writing any, and it passed
-  `encoding` and `format`, which are not Playwright screenshot options (Playwright uses
-  `type`). Screenshot latency caps a loop like that near a few frames per second anyway.
-  Record with `page.screencast` or `recordVideo` instead.
-- Playwright's bundled ffmpeg (`ms-playwright/ffmpeg-<rev>`) is VP8-only on the machine
-  that built this skill. It has no libx264, no GIF encoder, no PNG decoder, and no concat
-  demuxer. The recorder needs it, so `doctor` reports the revision the loaded Playwright
-  expects under `browsers.ffmpeg`, but `finish` never uses it.
 - QA runs reported "video encoder unavailable", a phrase no script prints, and wrote no
-  video even where a `.webm` existed. One cause reproduces: a monorepo held Playwright
-  1.56.1, which expects `chromium-1194`, beside 1.62.1, whose `chromium-1234` was the build
-  installed. The wrong one loaded and the browser never launched. `doctor` names that gap in
+  video even where a `.webm` existed. One cause reproduces: a monorepo held two Playwright
+  versions, the wrong one loaded, and the browser never launched. `doctor` names that gap in
   `browsers.chromium.missing`. A non-empty `.webm` is always the evidence.
-- A VP8 `.webm` cannot be stream-copied into an `.mp4`, and `-c copy` fails. Re-encode to
-  H.264, which is what `finish --mp4` does.
+- A screenshot loop is no substitute for the recorder: screenshot latency holds it to a few
+  frames per second.
 - `recordVideo` starts at page creation, and the recorder shows about a second of blank
   frames before the first paint. The first step's `start` in the manifest marks where the
-  content begins. Trim there when the blank lead matters.
-- A GIF palette built from one frame gave every later frame the first frame's colors. In a
-  recorded case, a black-and-white cover turned the whole clip black and white. `finish
-  --gif` builds the palette from the whole clip. For screenshots that differ a lot, the
-  reference uses one palette per frame.
+  content begins.

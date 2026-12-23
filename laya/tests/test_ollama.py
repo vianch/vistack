@@ -319,7 +319,7 @@ class OverflowRetryTests(unittest.TestCase):
         first, second = (json.dumps(body["state"]) for body in fake.bodies("/v1/systemone"))
         self.assertLess(len(second), len(first) * 2050 / 2510)
         self.assertEqual((result.backend, result.action, result.fork), ("ollama:clef-flash", "mechanical", "sharp"))
-        self.assertEqual(engine._failures["ollama:clef-flash"], 0)
+        self.assertEqual(engine.outages.failures("ollama:clef-flash", engine._backend), 0)
 
     def test_a_failed_retry_counts_as_one_failure(self):
         fake = FakeOllama(v1_systemone=[http_error(400, OVERFLOW), http_error(400, OVERFLOW)])
@@ -327,7 +327,7 @@ class OverflowRetryTests(unittest.TestCase):
             engine = self.engine()
             result = engine.decide(self.CONTEXT)
         self.assertEqual(len(fake.bodies("/v1/systemone")), 2)
-        self.assertEqual((result.fork, engine._failures["ollama:clef-flash"]), ("split", 1))
+        self.assertEqual((result.fork, engine.outages.failures("ollama:clef-flash", engine._backend)), ("split", 1))
         self.assertIn("2510 tokens", result.fallback_reason)
 
 
@@ -363,8 +363,7 @@ class PerBackendBudgetTests(unittest.TestCase):
 
         engine = DecisionEngine(backend="ollama", ollama_model="clef-flash", jev=True)
         engine._backend = Recording("small", 1500)
-        engine._fallback_backend = Recording("large", 12000)
-        engine._fallbacks = [("jev", engine._fallback_backend)]
+        engine._fallbacks = [("jev", Recording("large", 12000))]
         engine.decide({"decision_type": "tier-selection", "task": {"request": "Update the panel. " + "word " * 600}})
         self.assertLess(len(json.dumps(seen["small"])), len(json.dumps(seen["large"])))
 

@@ -76,17 +76,11 @@ Free text is allowed, but these carry meaning elsewhere in the plugin:
 
 ```
 2026-09-02T14:22:01Z	planned	—	playbook-matched	groomed ticket, unattended run requested	https://github.com/ORG/REPO/issues/123	ok
-2026-09-02T14:24:16Z	planned	—	sliced	4 ACs group into 3 concerns; DetailRow has 0 call sites so the port became a delete	analyst impact map, components/DetailRow.tsx:1	ok
-2026-09-02T14:24:40Z	planned	—	matrix-built	primitive and both swaps share components/index.ts	slice-plan matrix	ok
-2026-09-02T14:25:02Z	dispatched	primitive	dispatched	wave 1, no shared files	.claude/worktrees/21510-progressbar-primitive	ok
 2026-09-02T14:25:03Z	planned	swap-account	serialized	shares components/index.ts with primitive; starts from its branch	slice-plan matrix cell A×B	ok
 2026-09-02T14:51:18Z	implementing	primitive	step-skipped	no Figma source for this slice, so step 4 of design-implementation does not apply	playbook step retained in task list	skipped
-2026-09-02T15:03:44Z	implementing	primitive	attempt	hypothesis: aria-valuenow is unset because the value prop is not forwarded	bun test ProgressBar -> 1 failed, same assertion	failed
 2026-09-02T15:07:12Z	implementing	primitive	root-cause-fixed	value was destructured but never applied to the element	ProgressBar.tsx:34, bun test -> 12 passed	ok
 2026-09-02T15:19:55Z	pr-open	primitive	pr-opened	118 lines, one concern, reviewers assigned	https://github.com/ORG/REPO/pull/456	ok
 2026-09-02T15:24:30Z	qa	primitive	dispatched	qa lane, background, head abc1234	.claude/state/qa/21510-progressbar/primitive/abc1234/	ok
-2026-09-02T15:41:09Z	qa	primitive	qa-scenario	progressbar-renders at 0/50/100 on the PR preview	progressbar-renders-02.png	ok
-2026-09-02T15:58:31Z	audit	swap-events	defect-routed	AC 3 has no hunk: the events call site still imports Loader	health-check criteria table, events/List.tsx:12	failed
 2026-09-02T16:04:02Z	blocked	swap-events	escalated	FENCE 1 — 3 consecutive attempts, identical evidence	unblock dossier in ledger rows 14-16	blocked
 ```
 
@@ -119,7 +113,7 @@ read-modify-write, so only the coordinator writes it.
 
 Where the run is now. Full schema and an example: `skills/coordinate/references/state-file.md`.
 
-Written on **every** transition, in this order: state file → ledger row → session comment.
+Written on **every** transition, in this order: state file → ledger row → status comment.
 Any other order loses the run if the session dies between two of them.
 
 Keyed by slice. Per slice: `agent` · `model` · `session_id` · `worktree` · `branch` · `pr` ·
@@ -131,8 +125,8 @@ monitor progress timestamps. Pickup preserves unknown fields.
 ## Schema changes
 
 A change to either shape is a **major** version bump in `.claude-plugin/plugin.json`, because
-`session-pickup` reads state files written by earlier versions. See the README's updating
-section.
+`session-pickup` reads state files written by earlier versions. The bump rules are in
+`CLAUDE.md`, Versioning.
 
 ## Never in either file
 

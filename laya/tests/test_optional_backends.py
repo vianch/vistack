@@ -1,17 +1,20 @@
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
+from laya.answers import model_draft
 from laya.engine import DecisionEngine
 from laya.errors import LayaUnavailable
-from laya.system_one import JevBackend, jev_api_key
+from laya.system_one import JEV_REFUSAL_COOLDOWN_S, JevBackend, jev_api_key, jev_refusal
 
 
 def response(payload):
@@ -63,6 +66,16 @@ class JevTests(unittest.TestCase):
                 self.jev().predict({}, self.QUESTION)
         call.assert_not_called()
 
+    def test_a_refusal_longer_than_its_cooldown_is_not_believed(self):
+        for ahead, refused in ((JEV_REFUSAL_COOLDOWN_S - 5, True), (JEV_REFUSAL_COOLDOWN_S + 60, False), (10**9, False), (-5, False)):
+            with self.subTest(ahead):
+                self.status.write_text(json.dumps({"refused_until": time.time() + ahead, "status": 402}))
+                self.assertEqual(jev_refusal(self.status) is not None, refused)
+                with patch("laya.system_one.urlopen", return_value=response({"answers": {}})) as call:
+                    with contextlib.suppress(LayaUnavailable):
+                        self.jev().predict({}, self.QUESTION)
+                self.assertEqual(call.call_count, 0 if refused else 1)
+
     def test_rate_limit_is_not_treated_as_exhausted_credits(self):
         limited = HTTPError("https://api.typesafe.ai/v1/systemone", 429, "Too Many Requests", {}, io.BytesIO(b""))
         with patch("laya.system_one.urlopen", side_effect=limited):
@@ -112,12 +125,11 @@ class TypedAnswerTests(unittest.TestCase):
             "decision_type": "intake-analysis",
             "task": {"request": "Handle the thing", "acceptance_criteria": ["handled"], "finish_condition": "done"},
         }
-        engine = DecisionEngine(backend="deterministic")
         from laya.policy import evaluate
         from laya.schema import DecisionContext
 
         ctx = DecisionContext.from_dict(context)
-        draft, _ = engine._model_draft(
+        draft, _ = model_draft(
             ctx,
             {
                 "answers": {

@@ -8,17 +8,10 @@ import unittest
 from pathlib import Path
 
 from laya.engine import DecisionEngine
+from laya.tests.support import Answering, engine_with
 
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def fake_model(answers):
-    class FakeBackend:
-        def predict(self, state, questions):
-            return {"answers": answers}
-
-    return FakeBackend()
 
 
 def tier_context(request, **task):
@@ -30,9 +23,7 @@ def decide(context):
 
 
 def refined(context, tier, confidence=0.95):
-    engine = DecisionEngine(backend="ollama", ollama_model="clef-flash")
-    engine._backend = fake_model({"tier": {"type": "choice", "choice": tier, "confidence": confidence}})
-    return engine.decide(context)
+    return engine_with(Answering({"tier": {"type": "choice", "choice": tier, "confidence": confidence}})).decide(context)
 
 
 def load_evaluator():

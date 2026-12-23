@@ -1,6 +1,7 @@
 // The forks the main session asked through the CLI this session, read from the decision history
 // laya/history.py appends to: one `kind: "decision"` row per call, whatever its type.
-import { decidedPick, decisionOf, parseObject, record, text } from './jev'
+import { decidedPick, decisionOf } from './jev'
+import { parseObject, record, text } from './read'
 
 import type { Roster } from './jev'
 import type { DeckPick } from '../../types'
@@ -28,13 +29,19 @@ export const historyPicksOf = (history: string | null, startedAt: number, roster
       continue
     }
 
-    const decision = decisionOf(record(row.decision))
+    const decided = record(row.decision)
     const context = record(row.context)
     const source = record(context.metadata).source
-    const at = Date.parse(text(row.timestamp) ?? text(record(row.decision).created_at) ?? '')
-    const decisionId = decision?.decisionId
+    const at = Date.parse(text(row.timestamp) ?? text(decided.created_at) ?? '')
+    const decisionId = text(decided.decision_id)
 
-    if (decision === null || decisionId === undefined || seen.has(decisionId) || !(at >= since) || DECK_SOURCES.has(source)) {
+    if (decisionId === undefined || seen.has(decisionId) || !(at >= since) || DECK_SOURCES.has(source)) {
+      continue
+    }
+
+    const decision = decisionOf(decided)
+
+    if (decision === null) {
       continue
     }
     seen.add(decisionId)

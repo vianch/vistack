@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from .policy import TIER_FLAGS, PolicyDraft, _common, _int
+from .draft import TIER_FLAGS, PolicyDraft, first_int, recommend
 from .schema import ACTIONS_BY_TYPE, PLAYBOOKS, DecisionContext
 
 
@@ -96,7 +96,7 @@ def structural_signals(context: DecisionContext) -> tuple[str, ...]:
 
 
 def struggle_signals(context: DecisionContext, moment: str) -> tuple[str, ...]:
-    retries = _int(context.current_state.get("retries")) or 0
+    retries = first_int(context.current_state.get("retries")) or 0
     repeat = ("repeat",) if moment == "repeat" else ()
     return (*repeat, f"retries:{retries}") if retries >= STRUGGLE_RETRIES else repeat
 
@@ -176,4 +176,4 @@ def select_seat(context: DecisionContext) -> PolicyDraft:
         "unavailable": inputs.unavailable,
         "refused_role": inputs.refused_role,
     }
-    return _common(context, action=move.seat, confidence=ALWAYS_SHARP_CONFIDENCE, rationale=move.rationale, outputs=outputs)
+    return recommend(action=move.seat, confidence=ALWAYS_SHARP_CONFIDENCE, rationale=move.rationale, outputs=outputs)

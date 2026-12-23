@@ -3,7 +3,9 @@ from __future__ import annotations
 import unittest
 
 from laya.engine import DecisionEngine
+from laya.routing import _NOT_A_TICKET, _TICKET_REFERENCE
 from laya.schema import PLAYBOOKS
+from laya.tests.support import finishes
 
 
 RECORDED_UNATTENDED_ANALYSIS = (
@@ -152,6 +154,23 @@ class ImproveAndAuthoringTests(unittest.TestCase):
             result = route(request)
             self.assertEqual((result.action, result.fork), ("authoring-skill", "sharp"), request)
             self.assertGreaterEqual(result.confidence, 0.85, request)
+
+
+class BoundedTimeTests(unittest.TestCase):
+    def test_a_long_gap_after_a_ticket_word_finishes(self):
+        engine = DecisionEngine(backend="deterministic")
+        for word in ("pr", "pull request", "ticket", "issue", "pr #"):
+            notes = [word, *[" " * 2400] * 40]
+            with self.subTest(word), finishes():
+                engine.decide({"task": {"request": "do it unattended", "notes": notes}}, decision_type="playbook-selection")
+
+    def test_a_ticket_reference_is_found_however_it_is_spaced(self):
+        for text in ("ticket 12", "ticket #12", "issue # 12", "issues  #  12", "Ticket\t12"):
+            with self.subTest(text):
+                self.assertIsNotNone(_TICKET_REFERENCE.search(text))
+        for text in ("pr 12", "PR #12", "pull request # 12", "prs  #  12", "[Image #2]"):
+            with self.subTest(text):
+                self.assertEqual(_NOT_A_TICKET.sub("", text), "")
 
 
 class UsageRouteTests(unittest.TestCase):

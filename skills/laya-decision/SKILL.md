@@ -11,12 +11,14 @@ threshold and safety gates. Apply it under the owning rule. Decide a split yours
 record why. Forks never go to the advisor. Changing thresholds requires the held-out
 evaluation in `docs/guide/fork-questions.md`.
 
-Consult `docs/guide/decision-engine.md` for setup, JSONL, schema or adapter changes.
+Setup, commands and JSONL are in `docs/guide/decision-engine.md`, decision types in
+`docs/guide/decision-schema.md`, model tiers in `docs/guide/decision-tiers.md`.
 
 ## Boundaries
 
-Call once per boundary in the consuming repository. Resolve the plugin path per the router's
-Host adapter. Set `type` from the table. Pipe JSON on stdin to keep user text out of shell commands.
+Call once per boundary in the consuming repository, with your plugin root for
+`CLAUDE_PLUGIN_ROOT`. Set `type` from the table. Pipe JSON on stdin to keep user text out of
+shell commands.
 
 ```sh
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vistack-decision.py" decision "$type" --backend auto --brief < context.json
@@ -35,7 +37,7 @@ Send `"metadata": {"source": "main-session"}` and only the listed context. Use t
 | each dispatch | `model-selection` | Dispatch rules in `skills/coordinate/SKILL.md` | the agent file's default model and effort |
 | before each `dispatched` ledger row | `dispatch-readiness` | `task.brief`, `task.acceptance_criteria`, `task.verification_command`, `task.writable_files`, `task.dependencies`, `current_state.dependencies_satisfied` | coordinator state, dependencies, and the conflict matrix |
 | each monitor pass | `runtime-progress` | `current_state.phase`, `attempts`, `identical_results`, `stalled`, `blockers` | the stall rule, `unblock`, and the fences |
-| before merge-ready | `verification` | `task.acceptance_criteria`, one `evidence` entry per artifact with a distinct `ref` (`kind`, `ref`, `criterion`, and either `status` or `output`: the command's output captured after the last change; code keeps its last 60 lines and 2,000 characters and scrubs secret-shaped text before any model sees it; a passing read of a cut excerpt never accepts) | captured artifacts tied to each acceptance criterion |
+| before merge-ready | `verification` | `task.acceptance_criteria`, one `evidence` entry per artifact with a distinct `ref` (`kind`, `ref`, `criterion`, and either `status` (only `pass`, `passed`, `ok`, `success`, `succeeded`, or `completed` passes) or `output`: the command's output captured after the last change; code keeps its last 60 lines and 2,000 characters and scrubs secret-shaped text before any model sees it; a passing read of a cut excerpt never accepts) | captured artifacts tied to each acceptance criterion |
 | after a `correction-recorded` row | `skill-improvement` | `task.request` (the correction text), `current_state.human_overrides`, `current_state.repeated_pattern`; the caller is the per-correction pass in `skills/improve/SKILL.md` | explicit human review; no automatic skill edits |
 | a step inside a slice | `tool-selection`, `file-selection` | `available_actions` (at most 9), each candidate described in `task.tools` or `task.file_summaries`; `task.request` carries the step | the slice's writable files and the fences |
 
@@ -70,8 +72,11 @@ next tier and finally return the deterministic split.
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vistack-decision.py" decisions off` disables
 refinement for the consuming project, `decisions on` restores it, and `decisions status`
 inspects it. `/vistack:decisions-on` asks whether the local Ollama `clef-flash` model runs
-after the cloud tiers, and pulls it when the user picks it; `--jev` and `--cloudflare` are
-flags, never questions. Use `--disable-laya` for a single request or
+after the cloud tiers, and pulls it when the user picks it. `--jev`, `--cloudflare`, and an
+`--ollama-url` off this machine are the user's approval, so pass one only when the user asked
+for it. A bare `decisions on` ignores hosted settings the project file names, and its
+`ollama_model` when `OLLAMA_HOST` is another machine, and prints the approving command in
+`hint`: show it, and do not run it unasked. Use `--disable-laya` for a single request or
 `VISTACK_LAYA_ENABLED=0` for the current environment. These controls leave the deterministic
 viStack policy active.
 

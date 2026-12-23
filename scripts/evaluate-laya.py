@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> None:
         }
         if args.raw:
             ctx = DecisionContext.from_dict(context, decision_type=decision_type)
-            row["raw"] = assisted._opinion(ctx, evaluate(ctx), assisted.ladder())
+            row["raw"] = assisted._climb(ctx, evaluate(ctx), assisted.ladder()).opinion()
         rows.append(row)
     labelled = [row for row in rows if row["human_action"]]
     sharp = [row for row in labelled if row["assisted_fork"] == "sharp"]

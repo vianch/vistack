@@ -7,6 +7,8 @@ import sys
 from typing import TextIO
 
 from .engine import DecisionEngine
+from .files import to_json
+from .redaction import scrub_secrets
 
 
 def serve(engine: DecisionEngine, stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:
@@ -33,6 +35,6 @@ def serve(engine: DecisionEngine, stdin: TextIO = sys.stdin, stdout: TextIO = sy
             decision = engine.decide(payload, decision_type=decision_type, request_id=request_id)
             response = {"id": request_id, "ok": True, "decision": decision.to_dict()}
         except Exception as exc:
-            response = {"id": request_id, "ok": False, "error": str(exc)}
-        stdout.write(json.dumps(response, sort_keys=True, ensure_ascii=False) + "\n")
+            response = {"id": request_id, "ok": False, "error": scrub_secrets(str(exc))}
+        stdout.write(to_json(response, sort_keys=True) + "\n")
         stdout.flush()

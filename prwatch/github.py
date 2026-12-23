@@ -14,9 +14,7 @@ Runner = Callable[[Sequence[str], frozenset[int]], str]
 PR_FIELDS = ",".join(
     (
         "number",
-        "url",
         "state",
-        "isDraft",
         "mergeable",
         "mergeStateStatus",
         "reviewDecision",
@@ -34,7 +32,7 @@ THREADS_QUERY = """query($owner: String!, $repo: String!, $number: Int!, $cursor
         pageInfo { hasNextPage endCursor }
         nodes {
           isResolved
-          comments(first: 1) { nodes { author { login } body path line } }
+          comments(first: 1) { nodes { author { login } path line } }
         }
       }
     }
@@ -106,7 +104,6 @@ def _unresolved_threads(number: int, repo: str, run: Runner) -> tuple[Thread, ..
                     path=str(first.get("path") or ""),
                     line=first.get("line"),
                     author=str((first.get("author") or {}).get("login") or "unknown"),
-                    body=str(first.get("body") or "")[:200],
                 ))
             if not info["hasNextPage"]:
                 return tuple(unresolved)
@@ -133,9 +130,7 @@ def read_snapshot(number: int, repo: str, run: Runner = gh) -> Snapshot:
         raise QueryError("invalid check status")
     return Snapshot(
         number=int(pr["number"]),
-        url=str(pr.get("url") or ""),
         state=str(pr.get("state") or ""),
-        is_draft=bool(pr.get("isDraft")),
         mergeable=str(pr.get("mergeable") or "UNKNOWN"),
         merge_state=str(pr.get("mergeStateStatus") or "UNKNOWN"),
         review_decision=pr.get("reviewDecision") or None,

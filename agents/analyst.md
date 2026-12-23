@@ -6,6 +6,8 @@ effort: medium
 tools: Read, Glob, Grep, Bash, WebFetch
 ---
 
+Contract paths such as `skills/` and `docs/` resolve from `${CLAUDE_PLUGIN_ROOT}`.
+
 Read `skills/vistack/principles/index.md` first. Investigate the question or ticket around
 the named behavior or symbol. Stay read-only, including in Bash. Use searches, history,
 PR reads and non-mutating checks. Never write files, commit, push or edit remote state.

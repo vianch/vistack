@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 from typing import Any, Mapping
 
-from .policy import TIER_FLAGS, PolicyDraft, _COMPLEX_WORK, _MECHANICAL_WORK, _acceptance_criteria, _common, _int, _items, _request
+from .draft import COMPLEX_WORK, MECHANICAL_WORK, TIER_FLAGS, PolicyDraft, acceptance_criteria, first_int, items_of, recommend, request_text
 from .schema import DecisionContext
 from .seat_model import SEAT_ROLES, is_fable
 
@@ -97,7 +97,7 @@ def resolved(base: Mapping[str, Any], action: str) -> dict[str, Any]:
     rung = base.get("rung")
     target = rung
     if rung is not None and action != "keep":
-        steps = max(1, _int(base.get("retries")) or 0) if action == "step-up" else -1
+        steps = max(1, first_int(base.get("retries")) or 0) if action == "step-up" else -1
         target = min(max(rung + steps, base["band_low"]), base["band_high"])
     if target == rung:
         model, effort = base.get("default_model"), base.get("default_effort")
@@ -127,7 +127,7 @@ def _baseline(context: DecisionContext) -> dict[str, Any]:
         "rung": rung,
         "band_low": band[0],
         "band_high": band[-1],
-        "retries": _int(context.current_state.get("retries")) or 0,
+        "retries": first_int(context.current_state.get("retries")) or 0,
         **rebased,
     }
 
@@ -136,23 +136,23 @@ def _signals(context: DecisionContext, retries: int) -> tuple[list[str], list[st
     """Evidence for a more capable rung, and for a cheaper one."""
 
     task = context.task
-    request = f"{_request(context)} {task.get('brief') or ''}".lower()
-    lines = _int(task.get("estimated_changed_lines"))
-    files = len(_items(task.get("writable_files") or task.get("files")))
+    request = f"{request_text(context)} {task.get('brief') or ''}".lower()
+    lines = first_int(task.get("estimated_changed_lines"))
+    files = len(items_of(task.get("writable_files") or task.get("files")))
     up = [f"retries:{retries}"] if retries else []
     up += [name for name in TIER_FLAGS if task.get(name)]
     if lines is not None and lines > LARGE_CHANGE_LINES:
         up.append(f"lines:{lines}")
     if files > MANY_FILES:
         up.append(f"files:{files}")
-    criteria = len(_acceptance_criteria(context))
+    criteria = len(acceptance_criteria(context))
     if criteria > MANY_CRITERIA:
         up.append(f"criteria:{criteria}")
-    up += sorted({match.group(0) for match in _COMPLEX_WORK.finditer(request)})
+    up += sorted({match.group(0) for match in COMPLEX_WORK.finditer(request)})
     down = [f"lines:{lines}"] if lines is not None and lines <= SMALL_CHANGE_LINES else []
     if task.get("pattern"):
         down.append("pattern")
-    down += sorted({match.group(0) for match in _MECHANICAL_WORK.finditer(request)})
+    down += sorted({match.group(0) for match in MECHANICAL_WORK.finditer(request)})
     return up, down
 
 
@@ -167,7 +167,7 @@ def select_model(context: DecisionContext) -> PolicyDraft:
     role = base["role"] or "this role"
 
     def draft(action: str, confidence: float, rationale: str, **extra: Any) -> PolicyDraft:
-        return _common(context, action=action, confidence=confidence, rationale=rationale, outputs=resolved(base, action), **extra)
+        return recommend(action=action, confidence=confidence, rationale=rationale, outputs=resolved(base, action), **extra)
 
     if str(context.constraints.get("host") or "").lower() == "codex":
         return draft("keep", 0.99, "Codex runs every role on the model the thread runs.")

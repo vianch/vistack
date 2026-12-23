@@ -14,7 +14,7 @@ predicate. It never merges.
    user with its dossier.
 3. Resolve the host, `<state-root>`, `<worktree-root>`, and one wake mechanism. Choose it by
    the monitor rules in `skills/coordinate/SKILL.md`: the self-paced
-   `/loop /vistack babysit <slug>` on Claude Code, the recurring-task or background
+   `/loop /vistack:vistack babysit <slug>` on Claude Code, the recurring-task or background
    equivalent on Codex. If no wake mechanism can survive the session, record that
    limitation before starting.
 4. Read `skills/vistack/principles/index.md` and the matched execution contract. Record the

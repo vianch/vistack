@@ -7,17 +7,10 @@ from pathlib import Path
 from laya.engine import DecisionEngine
 from laya.questions import state_for_laya
 from laya.schema import DecisionContext
+from laya.tests.support import Answering, engine_with
 
 
 SCENARIOS = Path(__file__).resolve().parents[2] / "examples" / "laya" / "scenarios.jsonl"
-
-
-def model(answers):
-    class FakeBackend:
-        def predict(self, state, questions):
-            return {"answers": answers}
-
-    return FakeBackend()
 
 
 def choice(name, value, confidence=0.95):
@@ -29,9 +22,7 @@ WEAK_ROUTE = {"decision_type": "playbook-selection", "task": {"request": "Handle
 
 
 def refined(context, answers, min_confidence=0.65):
-    engine = DecisionEngine(backend="ollama", ollama_model="clef-flash", min_confidence=min_confidence)
-    engine._backend = model(answers)
-    return engine.decide(context)
+    return engine_with(Answering(answers), min_confidence=min_confidence).decide(context)
 
 
 class LabelledScenarioTests(unittest.TestCase):

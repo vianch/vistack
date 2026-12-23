@@ -76,9 +76,11 @@ mode is 0700, and every write narrows a wider one. The file mode is 0600.
   - A transient failure (`post-review.mjs` exit 3: a gh network error or a 5xx) is recorded as
     `failed`, and a later pass tries the key again. The third failure is final.
   - A refusal (`post-review.mjs` exit 2: outside the realm, the operator's own PR, an approval
-    event, a moved head) is recorded as the outcome `skipped`, so it is `done` and final. A
-    mention refused for a moved head is left out of the results instead: its claim is
-    abandoned, and a later pass drafts it again against the new head.
+    event, a moved head, a likely secret in the text) is recorded as the outcome `skipped`, so
+    it is `done` and final, with three exceptions. A mention refused for a moved head is left
+    out of the results: its claim is abandoned, and a later pass drafts it again against the
+    new head. A mention refused for a likely secret is recorded as `needs-you`. A review posted
+    without its withheld comments is recorded as `posted`.
   - `claim` turns abandoned claims into failures before it takes keys, so an abandoned key that
     the scan still lists is taken again in the same `claim`.
   - `record` applies a result only to a `claimed` entry. It ignores any other key, with a
@@ -215,6 +217,7 @@ mode is 0700, and every write narrows a wider one. The file mode is 0600.
 
 - `<watch-dir>/reviews/<owner>-<repo>-<n>/<head7>/` holds review-pr's files; `repo/` is deleted
   after posting.
-- `<watch-dir>/replies/<owner>-<repo>-<n>/<kind>-<id>/` holds `mention.json`, `pr.diff`,
-  `draft.json`, `body.md` and `posted.txt`, plus `thread.json` on Codex.
-- `<watch-dir>/passes/<startedAt>/` holds `work.json`, `claimed.json` and `results.json`.
+- `<watch-dir>/replies/<owner>-<repo>-<n>/<kind>-<id>/` holds `mention.json`, `pr.json`,
+  `pr.diff`, `thread.json`, `draft.json`, `body.md` and `posted.txt`.
+- `<watch-dir>/passes/<startedAt>/` holds `work.json`, `claimed.json` and `results.json`, and
+  `code/`, the mentions' checkouts, deleted after posting.

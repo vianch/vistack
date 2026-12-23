@@ -8,6 +8,7 @@ the viStack plugin installs neither Ollama nor an SDK into a consuming repositor
 
 from __future__ import annotations
 
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -15,8 +16,7 @@ import re
 import time
 from typing import Any, Mapping
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit, urlunsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from .cloudflare import (
     BODY_MODEL,
@@ -37,8 +37,9 @@ from .cloudflare import (
     neurons,
     run_url,
 )
-from .config import cache_dir
-from .errors import ContextOverflow, LayaUnavailable
+from .endpoints import default_ollama_url, open_url as urlopen
+from .errors import ContextOverflow, InferenceTimeout, LayaUnavailable, RequestRejected, http_failure
+from .files import cache_dir, number, read_record, to_json, write_json
 from .ollama_models import OLLAMA_MODELS, supported_ollama_model, unsupported_reason
 
 
@@ -48,8 +49,6 @@ JEV_MODEL = "jev-latest"
 # credits ran out. It does not fix itself within a request, so Jev is skipped for this long.
 JEV_REFUSAL_COOLDOWN_S = 3600.0
 REFUSAL_STATUSES = {401, 402, 403}
-OLLAMA_URL = "http://127.0.0.1:11434"
-OLLAMA_PORT = 11434
 OLLAMA_KEEP_ALIVE = "30m"
 # /api/ps is cheap but not free; a long-lived ``serve`` re-checks residency at most this often.
 OLLAMA_LOADED_TTL_S = 60.0
@@ -59,6 +58,8 @@ PROBE_QUESTIONS = {"green": {"type": "noul", "instructions": "Is the build passi
 # Ollama never truncates input: "prompt 0 has 2510 tokens; expected 1–2050 (...)".
 OVERFLOW_PATTERN = re.compile(r"has (\d+) tokens; expected \d+\s*[–—-]\s*(\d+)")
 MAX_ERROR_CHARS = 200
+# A URL no request can use, a server that does not speak HTTP, a reply that is not JSON.
+UNUSABLE = (HTTPException, OverflowError, RecursionError, ValueError)
 
 
 def jev_api_key() -> str | None:
@@ -75,36 +76,11 @@ def default_status_path() -> Path:
     return cache_dir() / "jev-status.json"
 
 
-def read_status(path: Path) -> dict[str, Any]:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return value if isinstance(value, dict) else {}
+def jev_refusal(path: Path) -> dict[str, Any] | None:
+    """The refusal in force. One that outlasts the cooldown is a clock that moved or damage."""
 
-
-def default_ollama_url() -> str:
-    """``OLLAMA_HOST`` read the way the Ollama CLI reads it: a bare ``host[:port]`` is HTTP on
-    port 11434, and the bind-all address ``0.0.0.0`` is dialled as loopback."""
-
-    value = os.environ.get("OLLAMA_HOST", "").strip()
-    if not value:
-        return OLLAMA_URL
-    bare = "://" not in value
-    if bare:
-        value = f"http://{value}"
-    parts = urlsplit(value)
-    try:
-        port = parts.port
-    except ValueError:
-        # A malformed port is left for the request to reject, with the URL in its message.
-        return value.rstrip("/")
-    if bare and port is None:
-        value = f"{value.rstrip('/')}:{OLLAMA_PORT}"
-        parts = urlsplit(value)
-    if parts.hostname == "0.0.0.0":
-        parts = parts._replace(netloc="127.0.0.1" + (f":{parts.port}" if parts.port else ""))
-    return urlunsplit(parts).rstrip("/")
+    record = read_record(path)
+    return record if 0 < number(record.get("refused_until")) - time.time() <= JEV_REFUSAL_COOLDOWN_S else None
 
 
 def same_model(configured: str, listed: Any) -> bool:
@@ -129,7 +105,7 @@ def _answerable(questions: Mapping[str, Mapping[str, Any]]) -> dict[str, Mapping
 def _error_body(exc: HTTPError) -> str:
     try:
         return exc.read().decode("utf-8", "replace") if exc.fp is not None else ""
-    except OSError:
+    except (HTTPException, OSError):
         return ""
     finally:
         exc.close()
@@ -139,14 +115,14 @@ def _error_text(exc: HTTPError) -> str:
     raw = _error_body(exc)
     try:
         value = json.loads(raw)
-    except ValueError:
+    except (RecursionError, ValueError):
         value = None
     text = value["error"] if isinstance(value, dict) and isinstance(value.get("error"), str) else raw
     return " ".join(text.split())[:MAX_ERROR_CHARS]
 
 
-def _fetch_json(url: str, payload: Mapping[str, Any] | None = None, *, timeout_s: float, headers: Mapping[str, str] | None = None) -> Any:
-    data = json.dumps(dict(payload), ensure_ascii=False).encode("utf-8") if payload is not None else None
+def _fetch_json(url: str, payload: Mapping[str, Any] | None = None, *, timeout_s: float | None, headers: Mapping[str, str] | None = None) -> Any:
+    data = to_json(dict(payload)).encode("utf-8") if payload is not None else None
     request = Request(url, data=data, headers={"content-type": "application/json", **(headers or {})}, method="POST" if data else "GET")
     with urlopen(request, timeout=timeout_s) as response:  # noqa: S310
         return json.loads(response.read().decode("utf-8"))
@@ -171,19 +147,13 @@ class SystemOneBackend:
         self.api_key = api_key
         self.status_path = status_path
 
-    def _refused_until(self) -> float:
-        if self.status_path is None:
-            return 0.0
-        until = read_status(self.status_path).get("refused_until", 0.0)
-        return float(until) if isinstance(until, (int, float)) else 0.0
-
     def _record_refusal(self, status: int) -> None:
         if self.status_path is None:
             return
         record = {"refused_until": time.time() + JEV_REFUSAL_COOLDOWN_S, "status": status, "at": time.time()}
         try:
             self.status_path.parent.mkdir(parents=True, exist_ok=True)
-            self.status_path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            write_json(self.status_path, record)
         except OSError:
             pass
 
@@ -196,7 +166,7 @@ class SystemOneBackend:
     def _unreachable(self, exc: Exception) -> str:
         return f"{self.name} is unavailable: {exc}"
 
-    def _send(self, path: str, payload: Mapping[str, Any] | None, *, timeout_s: float) -> Any:
+    def _send(self, path: str, payload: Mapping[str, Any] | None, *, timeout_s: float | None) -> Any:
         headers = {"authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         try:
             return _fetch_json(f"{self.url}{path}", payload, timeout_s=timeout_s, headers=headers)
@@ -209,20 +179,28 @@ class SystemOneBackend:
                 raise ContextOverflow(
                     self._http_error(exc.code, detail), prompt_tokens=int(overflow.group(1)), limit_tokens=int(overflow.group(2))
                 ) from exc
-            raise LayaUnavailable(self._http_error(exc.code, detail)) from exc
-        except (OSError, URLError, TimeoutError, ValueError) as exc:
+            raise http_failure(exc.code)(self._http_error(exc.code, detail)) from exc
+        except OSError as exc:
             raise LayaUnavailable(self._unreachable(exc)) from exc
+        except UNUSABLE as exc:
+            raise RequestRejected(self._unreachable(exc)) from exc
 
     def predict(self, state: Mapping[str, Any], questions: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-        remaining = self._refused_until() - time.time()
-        if remaining > 0:
-            raise LayaUnavailable(f"{self.name} refused recently (auth or credits); retry in {remaining / 60:.0f} min")
+        refusal = jev_refusal(self.status_path) if self.status_path else None
+        if refusal:
+            raise RequestRejected(f"{self.name} refused recently (auth or credits); retry in {(refusal['refused_until'] - time.time()) / 60:.0f} min")
         answerable = _answerable(questions)
         if not answerable:
-            raise LayaUnavailable("no question has two or more options")
-        result = self._send(self.endpoint, self._body(state, answerable), timeout_s=max(self.timeout_ms, 1) / 1000.0)
+            raise RequestRejected("no question has two or more options")
+        try:
+            result = self._send(self.endpoint, self._body(state, answerable), timeout_s=self.timeout_ms / 1000.0 if self.timeout_ms else None)
+        except LayaUnavailable as exc:
+            # The socket's timeout can fire just before the engine's alarm for the same budget.
+            if self.timeout_ms and isinstance(getattr(exc.__cause__, "reason", exc.__cause__), TimeoutError):
+                raise InferenceTimeout(f"inference exceeded {self.timeout_ms} ms") from exc
+            raise
         if not isinstance(result, dict) or not isinstance(result.get("answers"), dict):
-            raise LayaUnavailable(f"{self.name} returned a result without an answers object")
+            raise RequestRejected(f"{self.name} returned a result without an answers object")
         return result
 
 
@@ -258,7 +236,7 @@ class OllamaBackend(SystemOneBackend):
     def _keep_alive(self) -> str | int:
         # Ollama reads a JSON number as seconds and rejects a unitless string such as "-1".
         text = self.keep_alive.strip()
-        return int(text) if re.fullmatch(r"-?\d+", text) else text
+        return int(text) if re.fullmatch(r"-?\d{1,18}", text) else text
 
     def _body(self, state: Mapping[str, Any], questions: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
         return {**super()._body(state, questions), "keep_alive": self._keep_alive()}
@@ -383,10 +361,10 @@ class CloudflareBackend(SystemOneBackend):
             text += "; the model needs Workers Paid, which costs money"
         if held and code != DAILY_ALLOCATION_EXCEEDED:
             text += f"; skipped for {REFUSAL_COOLDOWN_S / 60:.0f} min"
-        return LayaUnavailable(self._redact(text))
+        return http_failure(status)(self._redact(text))
 
-    def _send(self, path: str, payload: Mapping[str, Any] | None, *, timeout_s: float) -> Any:
-        body = json.dumps(dict(payload or {}), ensure_ascii=False).encode("utf-8")
+    def _send(self, path: str, payload: Mapping[str, Any] | None, *, timeout_s: float | None) -> Any:
+        body = to_json(dict(payload or {})).encode("utf-8")
         reservation = self.budget.reserve(estimate_neurons(body))
         # An InferenceTimeout from the engine's alarm passes through: the request may have run,
         # so its reservation stays charged.
@@ -396,12 +374,13 @@ class CloudflareBackend(SystemOneBackend):
             raw = _error_body(exc)
             try:
                 code, message = _cloudflare_error(json.loads(raw))
-            except ValueError:
+            except (RecursionError, ValueError):
                 code, message = None, ""
             message = message or " ".join(raw.split())[:MAX_ERROR_CHARS]
             raise self._failure(exc.code, code, message, self._settle(reservation, exc.code, code)) from exc
-        except (OSError, URLError, TimeoutError, ValueError) as exc:
-            raise LayaUnavailable(self._redact(f"Cloudflare Workers AI is unreachable: {getattr(exc, 'reason', None) or exc}")) from exc
+        except (OSError, *UNUSABLE) as exc:
+            error = LayaUnavailable if isinstance(exc, OSError) else RequestRejected
+            raise error(self._redact(f"Cloudflare Workers AI is unreachable: {getattr(exc, 'reason', None) or exc}")) from exc
         envelope = reply if isinstance(reply, dict) else {}
         result = envelope.get("result")
         answered = result if isinstance(result, dict) and isinstance(result.get("answers"), dict) else envelope

@@ -23,7 +23,6 @@ it directly. Keep the original request in run state even when the pass is skippe
 | Router, Step 1, on the match path only (the first request, or after `new task`) | the user's request | the analysis brief's slice fields and the advisor |
 | `skills/coordinate/SKILL.md`, writing a brief | the brief's slice fields | the same slice fields |
 | `skills/advisor/SKILL.md`, before a checkpoint | the checkpoint question, or the fallback dossier | the consultation |
-| `skills/review-pr/SKILL.md` | the operator's review request | its own brief |
 
 Step 2 matching and every Laya fork (`playbook-selection`, `tier-selection`, `model-selection`) read the
 **original** request. Laya's deterministic policy matches request wording, and its labelled

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from unittest.mock import patch
 
+from laya.approvals import record_approval
 from laya.config import KNOWN_ENV, default_config_path, default_history_path, read_settings, resolve_config_path, write_enabled
 
 
@@ -59,6 +60,8 @@ class ConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "laya.json"
             path.write_text(json.dumps(OLD_FILE))
+            self.assertIsNone(read_settings(path).jev, "a hand-written file is not consent")
+            record_approval(path, True, {"jev": True})
             settings = read_settings(path)
         self.assertEqual((settings.enabled, settings.jev, settings.ollama_model), (True, True, "clef-flash"))
         self.assertEqual(settings.obsolete_fields, ("clef_model", "host", "host_model", "kev_url", "model"))

@@ -10,7 +10,7 @@ from laya.schema import DecisionContext
 
 
 HAND_BACK = '<agent-message from="analyst">The cache has two callers.</agent-message>'
-DECK_SEGMENT = re.compile(r"(?:^|; )([\w:.-]+) unavailable or rejected: ")
+DECK_SEGMENT = re.compile(r"(?:^|; )([\w:.-]+) (?:unavailable: |answered below its limit: |answered but was not used: |(?=answered '))")
 
 
 def tier_context(request, state=None, **task):
@@ -45,7 +45,6 @@ def engine_with_ladder(*tiers, consult=None):
     engine = DecisionEngine(backend="ollama", ollama_model="clef-flash", consult=consult)
     (engine._backend_name, engine._backend), rest = tiers[0], list(tiers[1:])
     engine._fallbacks = rest
-    engine._fallback_name, engine._fallback_backend = rest[0] if rest else (None, None)
     return engine
 
 

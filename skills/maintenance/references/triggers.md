@@ -16,7 +16,7 @@ module" or "tech debt in billing", is the scope of a `maintenance` run, not a na
 | Names no change, so the agent picks one by risk | a maintenance change, pass, or PR; one high-value change; tech debt; a hardening pass; the riskiest or highest-risk fix; pick something to fix; find something worth fixing; a scheduled maintenance routine firing | `maintenance` |
 | Asks to find crashes by sending input | fuzz; malformed requests; random requests until it crashes; crash hunt | `crash-hunt` |
 
-The deterministic route signals in `laya/policy.py` (`CLASS_SIGNALS`) mirror the
+The deterministic route signals in `laya/routing.py` (`CLASS_SIGNALS`) mirror the
 `refactor`, `bug-fix`, `maintenance`, and `crash-hunt` rows. A named value change has no
 signal there and reaches `intake` when it carries no acceptance criteria; the router table
 still decides. A change to a mirrored row changes both.

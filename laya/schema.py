@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-import json
-import re
+from functools import cached_property
 from typing import Any, Mapping
+
+from .redaction import redact, safe_names, trim_output
 
 
 SCHEMA_VERSION = "1"
@@ -32,6 +33,10 @@ DECISION_TYPES = (
 OPEN_ACTION_TYPES = ("tool-selection", "file-selection")
 FORKS = ("sharp", "split")
 
+# Decision models degrade with large option sets (the Laya model card names 20), and confidence
+# from 11 or more options measured uncalibrated. Keep each choice at 10 options or fewer, well
+# inside Ollama's 2 to 26.
+MAX_CHOICE_OPTIONS = 10
 PLAYBOOKS = (
     "usage",
     "intake",
@@ -106,125 +111,9 @@ ACTIONS_BY_TYPE = {
 
 TIER_ROLES = {"mechanical": "implementer", "complex": "senior-implementer"}
 
-_SENSITIVE_KEY = re.compile(r"(token|secret|password|cookie|credential|private.?key|passwd|api[_-]?key|authorization|(?<![a-z])auth(?![a-z]))", re.I)
-
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
-
-def redact(value: Any, *, max_string: int = 2400) -> Any:
-    """Return a JSON-safe copy with common credential fields removed."""
-
-    if isinstance(value, Mapping):
-        result = {}
-        for key, item in value.items():
-            name = str(key)
-            if name in ("credentials_missing", "credentials_expired") and isinstance(item, bool):
-                result[name] = item
-            elif _SENSITIVE_KEY.search(name):
-                result[name] = "[REDACTED]"
-            else:
-                result[name] = redact(item, max_string=max_string)
-        return result
-    if isinstance(value, (list, tuple)):
-        return [redact(item, max_string=max_string) for item in value]
-    if isinstance(value, str):
-        value = scrub_secrets(value)
-    if isinstance(value, str) and len(value) > max_string:
-        return value[:max_string] + "...[truncated]"
-    if isinstance(value, (str, int, float, bool)) or value is None:
-        return value
-    return str(value)
-
-
-# A runner prints its verdict last, so the excerpt keeps the tail. 2,000 characters keep three
-# excerpts inside Ollama's 6,000-character state.
-OUTPUT_MAX_LINES = 60
-OUTPUT_MAX_CHARS = 2000
-TRIMMED = "...[earlier output trimmed]\n"
-
-
-# A command can print a credential inside its own output, and that output goes to hosted models
-# and to the history file. Key names are not enough there, so the text itself is scrubbed. Long
-# hex strings (git SHAs, checksums) are left alone: they are not secrets, and only a sensitive
-# key in front of one, ``secret=<hex>``, blanks it.
-_SECRET_KEY = rf"(?<![\w-])[\w-]*{_SENSITIVE_KEY.pattern}[\w-]*"
-_SECRET_PATTERNS = (
-    (
-        re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)"),
-        "[REDACTED]",
-    ),
-    (re.compile(r"(?P<scheme>\b[a-z][a-z0-9+.-]*://)[^\s/:@]+:[^\s/@]+@", re.I), r"\g<scheme>[REDACTED]@"),
-    (re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*"), "[REDACTED]"),
-    (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}", re.I), "[REDACTED]"),
-    (
-        re.compile(r"\bBasic\s+(?:(?=[A-Za-z0-9+/]*[0-9+/])[A-Za-z0-9+/]{8,}={0,2}|[A-Za-z0-9+/]{8,}={1,2})"),
-        "[REDACTED]",
-    ),
-    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED]"),
-    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_[A-Za-z0-9_]{22,}"), "[REDACTED]"),
-    (re.compile(r"\bsk-[A-Za-z0-9_-]{20,}|\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}|\bxox[abprs]-[A-Za-z0-9-]{10,}"), "[REDACTED]"),
-    (
-        re.compile(
-            rf"(?P<head>{_SECRET_KEY}(?:\\?[\"'])?[ \t]*(?P<sep>[=:])(?P<gap>[ \t]*(?:\r?\n[ \t]*)?))"
-            r"(?!(?:\\?[\"'])?\[REDACTED\])(?P<value>"
-            r'\\"(?:[^\\\n]|\\\\\\"|\\\\|\\[^"\n])*(?:\\"|(?=\n)|$)'
-            r"|\"(?:[^\"\\\n]|\\.)*\"?"
-            r"|'(?:[^'\\\n]|\\.)*'?"
-            r"|(?:(?:Bearer|Basic|Digest|Token)[ \t]+)?[^\s\"',;&)}\]]+)",
-            re.I,
-        ),
-        None,
-    ),
-)
-_TEST_COUNT = re.compile(r"\d{1,6}")
-_TEST_COUNT_NOUN = re.compile(
-    r"[ \t]+(?:passed|passing|failed|failing|failures?|errors?|skipped|pending|checks?|tests?|specs?|suites?|assertions?|warnings?)\b", re.I
-)
-_PHRASE_WORD = re.compile(r"[a-z]{2,}")
-_PHRASE_NEXT_WORD = re.compile(r"[ \t]+[a-z]{2,}\b")
-_REST_OF_LINE = re.compile(r"[^\n]*")
-
-
-def _not_a_credential(match: re.Match[str]) -> bool:
-    value, after = match.group("value"), match.string[match.end() :]
-    if "\n" in match.group("gap"):
-        return bool(_REST_OF_LINE.match(after).group().strip())
-    if _TEST_COUNT.fullmatch(value):
-        return bool(_TEST_COUNT_NOUN.match(after))
-    return match.group("sep") == ":" and bool(_PHRASE_WORD.fullmatch(value)) and bool(_PHRASE_NEXT_WORD.match(after))
-
-
-def _blank_value(match: re.Match[str]) -> str:
-    if _not_a_credential(match):
-        return match.group(0)
-    value = match.group("value")
-    quote = next((mark for mark in ('\\"', '"', "'") if value.startswith(mark)), "")
-    closed = quote and len(value) > len(quote) and value.endswith(quote)
-    return f"{match.group('head')}{quote}[REDACTED]{quote if closed else ''}"
-
-
-def scrub_secrets(text: str) -> str:
-    """Replace secret-shaped substrings in command output with ``[REDACTED]``."""
-
-    if len(text) < 5:
-        return text
-    for pattern, replacement in _SECRET_PATTERNS:
-        text = pattern.sub(replacement or _blank_value, text)
-    return text
-
-
-def trim_output(text: str, *, max_lines: int = OUTPUT_MAX_LINES, max_chars: int = OUTPUT_MAX_CHARS) -> str:
-    lines = scrub_secrets(text).rstrip().splitlines()
-    tail = "\n".join(lines[-max_lines:])
-    if len(lines) <= max_lines and len(tail) <= max_chars:
-        return tail
-    return TRIMMED + tail[-max(1, max_chars - len(TRIMMED)) :]
-
-
-def output_trimmed(text: str | None) -> bool:
-    return bool(text) and text.startswith(TRIMMED)
 
 
 @dataclass(frozen=True)
@@ -238,6 +127,10 @@ class Evidence:
     status: str | None = None
     # An excerpt of a command's output captured after the last change.
     output: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.status is not None and not self.status.strip():
+            object.__setattr__(self, "status", None)
 
     @classmethod
     def from_value(cls, value: Any) -> "Evidence":
@@ -277,6 +170,13 @@ class DecisionContext:
     metadata: Mapping[str, Any] = field(default_factory=dict)
     schema_version: str = SCHEMA_VERSION
 
+    @cached_property
+    def names(self) -> dict[str, str]:
+        """What each option and evidence ref is called wherever it is sent, printed, or stored. The
+        context keeps the caller's own spelling, so an answer names the caller's option."""
+
+        return safe_names([*self.available_actions, *(item.ref for item in self.evidence)])
+
     @classmethod
     def from_dict(cls, value: Mapping[str, Any], *, decision_type: str | None = None) -> "DecisionContext":
         if not isinstance(value, Mapping):
@@ -293,23 +193,24 @@ class DecisionContext:
             raise ValueError("available_actions must be a list of strings")
         if selected_type in OPEN_ACTION_TYPES and not available:
             raise ValueError(f"{selected_type} requires the candidate options in available_actions")
+        names = safe_names([*available, *(item.ref for item in evidence)])
         return cls(
             decision_type=selected_type,
-            task=redact(value.get("task", {})),
+            task=redact(value.get("task", {}), names=names),
             playbook=value.get("playbook"),
-            current_state=redact(value.get("current_state", {})),
+            current_state=redact(value.get("current_state", {}), names=names),
             evidence=evidence,
-            constraints=redact(value.get("constraints", {})),
-            history=tuple(redact(item) for item in value.get("history", ())),
+            constraints=redact(value.get("constraints", {}), names=names),
+            history=tuple(redact(item, names=names) for item in value.get("history", ())),
             available_actions=tuple(available),
-            metadata=redact(value.get("metadata", {})),
+            metadata=redact(value.get("metadata", {}), names=names),
             schema_version=SCHEMA_VERSION,
         )
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
         result["evidence"] = [asdict(item) for item in self.evidence]
-        return redact(result)
+        return redact(result, names=self.names)
 
 
 @dataclass(frozen=True)
@@ -342,6 +243,8 @@ class Decision:
     created_at: str = field(default_factory=utc_now)
     schema_version: str = SCHEMA_VERSION
     authority: str = "advisory-only"
+    # The context's safe names, for ``to_dict``; never printed themselves.
+    names: Mapping[str, str] = field(default_factory=dict, compare=False, repr=False)
 
     def validate(self, *, available_actions: tuple[str, ...] = ()) -> None:
         if self.schema_version != SCHEMA_VERSION:
@@ -367,17 +270,14 @@ class Decision:
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
+        names = result.pop("names")
         result["alternatives"] = [asdict(item) for item in self.alternatives]
         result["evidence_considered"] = list(self.evidence_considered)
         result["risks"] = list(self.risks)
         result["required_evidence"] = list(self.required_evidence)
         result["change_conditions"] = list(self.change_conditions)
-        result["outputs"] = redact(self.outputs)
         result["probabilities"] = dict(self.probabilities)
-        return redact(result)
-
-    def json(self) -> str:
-        return json.dumps(self.to_dict(), sort_keys=True, ensure_ascii=False)
+        return redact(result, names=names)
 
 
 def default_actions(decision_type: str) -> tuple[str, ...]:

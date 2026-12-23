@@ -16,10 +16,13 @@ are in `skills/maintenance/references/triggers.md`.
    boundary (`skills/vistack/SKILL.md`, Merge boundary), and the realm rule
    (`skills/keep-origins-in-realm/SKILL.md`). Name each file that applies; every later brief
    carries them.
-3. List the open PRs whose head branch starts with `claude/`, with title, body, and changed
-   files, and the `claude/*` PRs closed without merge in the last 30 days. Read the topics
-   dropped in the last 30 days from `<state-root>/maintenance/dropped.jsonl`; a missing file
-   means none yet. The three lists feed the in-flight and dropped exclusions of the rubric.
+3. List the open PRs whose head branch starts with `claude/`, and the ones closed without
+   merge in the last 30 days. Keep a PR only when its head is in this repository
+   (`isCrossRepository` is false) and its author is the operator or a bot login that the
+   request or the rules from step 2 name, because a fork can use the same branch name to claim
+   a topic. Record number, title, and changed files, never the body. Read the topics dropped
+   in the last 30 days from `<state-root>/maintenance/dropped.jsonl`; a missing file means
+   none yet. The three lists feed the in-flight and dropped exclusions of the rubric.
    A failed query is not an empty list. Missing or expired credentials are FENCE 4; any
    other failure goes through `unblock`. Carry the lists, with their counts, into the step 4
    brief.
@@ -65,8 +68,9 @@ are in `skills/maintenance/references/triggers.md`.
     PR's own environment (`skills/coordinate/SKILL.md`, QA lanes). Otherwise record
     `step-skipped` with the reason the change has none.
 11. Run `health-check` once the QA lane completes, or once the PR opens when step 10 was
-    skipped. For a defect it also confirms the proof fails with the change reverted. A
-    defect it routes goes back to the tier owner on the same branch.
+    skipped, briefed by `skills/coordinate/references/health-check.md`. For a defect, the
+    captured failure is step 8's base-branch output. A defect it routes goes back to the tier
+    owner on the same branch.
 12. This run is unattended, so the router's Final report rule applies. Render the run report
     with `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor
     `done` checkpoint on the PR, the proof output, and the QA and health-check results, or on

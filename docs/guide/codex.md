@@ -1,8 +1,8 @@
 # Codex
 
-viStack is a dual-host package. Claude Code uses the Claude plugin manifest, slash command,
-and role agents. Codex uses the Codex plugin manifest and discovers the same workflow through
-the `vistack` skill.
+viStack runs on Claude Code, Codex, Grok Build, and OpenCode. Claude Code uses the Claude plugin
+manifest, slash commands, and role agents. Codex uses the Codex plugin manifest and discovers
+the same workflow through the `vistack` skill.
 
 ## Install from GitHub
 
@@ -64,9 +64,9 @@ concern per draft PR, and stops at merge-ready. It never merges.
 The four names are equivalent. The aliases are thin shims that delegate to
 `skills/vistack/SKILL.md`; they do not create separate Codex workflows.
 
-Use `$overnight` for a direct overnight entry point, or include "going to bed" and the full
-permission boundary in a `$vistack` request. Use `$automate-me` to capture personal working
-preferences. Project invariants stay in viStack principles and playbooks.
+Use `$vistack:overnight` for a direct overnight entry point, or include "going to bed" and the
+full permission boundary in a `$vistack:vistack` request. Use `$vistack:automate-me` to capture
+personal working preferences. Project invariants stay in viStack principles and playbooks.
 
 ## QA lanes and video
 
@@ -93,7 +93,10 @@ thread, with a `dispatched` row, rather than spawned. There is no artifact publi
 ## Reviewing another author's PR
 
 `review-pr` runs each reviewer in an independent read-only lane. The CLI fallback is
-`codex exec --ephemeral --sandbox read-only -C <checkout>`. Codex does not load `agents/`, so the filled brief
+`codex exec --ephemeral --sandbox read-only -C <dir>`, where `<dir>` is the review directory
+under the state root. Never root a lane at the PR checkout, `<dir>/repo`: it holds the PR
+author's files. Add `--skip-git-repo-check` when `<dir>` is outside a Git checkout.
+Codex does not load `agents/`, so the filled brief
 (`skills/review-pr/references/reviewer-brief.md`) carries the reviewer role, the stack
 checklist, and the voice path. The reviewer drafts findings and never posts. The thread
 gathers the PR, diff, and checkout before any lane starts, because network access inside a
@@ -102,10 +105,9 @@ through `skills/review-pr/scripts/post-review.mjs` (`post`, with the installed p
 
 ## Update
 
-After changing a local checkout, update the Codex cachebuster and reinstall:
+After changing a local checkout, reinstall:
 
 ```bash
-python3 ~/.codex/skills/.system/plugin-creator/scripts/update_plugin_cachebuster.py /absolute/path/to/vistack
 codex plugin add vistack@vistack
 ```
 

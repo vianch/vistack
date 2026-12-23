@@ -9,7 +9,8 @@ import unittest
 
 from laya.engine import DecisionEngine
 from laya.questions import state_for_laya
-from laya.schema import OUTPUT_MAX_CHARS, DecisionContext, Evidence, scrub_secrets, trim_output
+from laya.redaction import OUTPUT_MAX_CHARS, redact, scrub_secrets, trim_output
+from laya.schema import DecisionContext, Evidence
 
 REDACTED = "[REDACTED]"
 GITHUB_TOKEN = "ghp_" + "a1B2c3D4e5" * 4
@@ -129,6 +130,105 @@ class OrdinaryOutputTests(unittest.TestCase):
     def test_a_key_word_without_an_assignment_stays(self):
         self.assertEqual(scrub_secrets("test_password_is_hashed PASSED"), "test_password_is_hashed PASSED")
         self.assertEqual(scrub_secrets("password:\nnext line"), "password:\nnext line")
+
+
+class HeaderAndFlagTests(unittest.TestCase):
+    def assertScrubs(self, cases):
+        for text, expected in cases:
+            with self.subTest(text):
+                scrubbed = scrub_secrets(text)
+                self.assertEqual(scrubbed, expected)
+                self.assertEqual(scrub_secrets(scrubbed), scrubbed, "a second pass changes nothing")
+
+    def test_a_cookie_header_is_blanked_to_the_end_of_its_line(self):
+        self.assertScrubs(
+            (
+                ("Cookie: sid=fake-one; theme=fake-two\n200 OK", f"Cookie: {REDACTED}\n200 OK"),
+                ("< set-cookie: sid=fake-one; Path=/; HttpOnly", f"< set-cookie: {REDACTED}"),
+                ("Set-Cookie: fake-one; Path=/", f"Set-Cookie: {REDACTED}"),
+                ("curl -H 'Cookie: a=fake-one; b=fake-two' https://example.com", f"curl -H 'Cookie: {REDACTED}"),
+                ('{"cookie": "a=fake-one; b=fake-two", "status": 500}', f'{{"cookie": "{REDACTED}", "status": 500}}'),
+            )
+        )
+
+    def test_an_authorization_header_is_blanked_under_any_scheme(self):
+        self.assertScrubs(
+            (
+                ("Authorization: ApiKey fake-one HTTP/1.1", f"Authorization: {REDACTED} HTTP/1.1"),
+                ("Authorization: Custom fakeword", f"Authorization: {REDACTED}"),
+                ("authorization: apikey fakeword", f"authorization: {REDACTED}"),
+                ("Proxy-Authorization: NTLM fake-one==", f"Proxy-Authorization: {REDACTED}"),
+                ('curl -H "Authorization: SSO-KEY fake:one" https://example.com', f'curl -H "Authorization: {REDACTED}" https://example.com'),
+                ('Authorization: Digest username="fake", response="fake-one"\nnext', f"Authorization: {REDACTED}\nnext"),
+                ("Authorization: AWS4-HMAC-SHA256 Credential=fake/s3, Signature=fake-one", f"Authorization: {REDACTED}"),
+                (f"Authorization: Custom {GITHUB_TOKEN}", f"Authorization: {REDACTED}"),
+            )
+        )
+        self.assertNotIn("Custom", scrub_secrets(f"Authorization: Custom {REDACTED}"))
+
+    def test_a_flag_takes_its_value_after_a_space(self):
+        self.assertScrubs(
+            (
+                ("mysql --password fake-one --host db", f"mysql --password {REDACTED} --host db"),
+                ("deploy --token fakeword now", f"deploy --token {REDACTED} now"),
+                ("login --auth-token 'fake one' ok", f"login --auth-token '{REDACTED}' ok"),
+                ('login --client_secret "fake one"', f'login --client_secret "{REDACTED}"'),
+                ("run --api-key  fake-one", f"run --api-key  {REDACTED}"),
+                ("run --passphrase \\\n  fake-one", f"run --passphrase \\\n  {REDACTED}"),
+                ("run --token is-fake-one", f"run --token {REDACTED}"),
+                ("run --password $DB_PASS", f"run --password {REDACTED}"),
+            )
+        )
+
+    def test_the_other_names_of_a_password_are_keys(self):
+        self.assertScrubs(
+            (
+                ("passphrase: fake-one", f"passphrase: {REDACTED}"),
+                ("SSH_PASSPHRASE=fake-one", f"SSH_PASSPHRASE={REDACTED}"),
+                ("Server=db;Uid=sa;Pwd=fake-one;", f"Server=db;Uid=sa;Pwd={REDACTED};"),
+                ("MYSQL_PWD=/fake-one", f"MYSQL_PWD={REDACTED}"),
+                ("DB_PASS=fake-one", f"DB_PASS={REDACTED}"),
+                ('"smtpPass": "fake-one"', f'"smtpPass": "{REDACTED}"'),
+                ("APP_ADMIN_PASS: fake-one", f"APP_ADMIN_PASS: {REDACTED}"),
+            )
+        )
+        fields = {"passphrase": "fake-one", "pwd": "fake-one", "DB_PASS": "fake-one", "dbPwd": "fake-one"}
+        self.assertEqual(redact(fields), dict.fromkeys(fields, REDACTED))
+
+    def test_prose_paths_and_counts_beside_these_names_stay(self):
+        for text in (
+            "Cookie: required field missing",
+            "the cookie: see the guide",
+            "authorization: required for admins",
+            "authorization: handled server-side by the gateway",
+            "authorization: see https://example.com/docs",
+            "pass --token to the script",
+            "use --token or --password.",
+            "--password is required, and --token must be set",
+            "drop --token instead.",
+            "the --token flag",
+            "gh auth login --with-token < file",
+            "--password <value>",
+            "--password --host db",
+            "--max-tokens 100",
+            "--token-file fake/path",
+            "--no-password fake",
+            "PWD=/Users/fake/project",
+            "OLDPWD=/Users/fake",
+            "pwd: ~/project",
+            "pwd=$(pwd)",
+            "pwd: command not found",
+            "tests_pass=12",
+            "first_pass: 0.93",
+            "PASS: checkout",
+            "bypass=true compass=north",
+            "db_passed=3",
+        ):
+            with self.subTest(text):
+                self.assertEqual(scrub_secrets(text), text)
+        fields = {"pwd": "/Users/fake/project", "pass": 12, "tests_pass": True, "passed": 3}
+        self.assertEqual(redact(fields), fields)
+        self.assertEqual(redact({"pwd": "/fake --token fake-one"}), {"pwd": f"/fake --token {REDACTED}"})
 
 
 class HealthCheckScrubTests(unittest.TestCase):

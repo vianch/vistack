@@ -6,7 +6,7 @@ human. What is the goal? What proves it is done? What may it change? When must i
 ## The overnight handoff
 
 ```text
-/vistack I am going to bed. Migrate every caller to the new parser in a fresh worktree.
+/vistack:vistack I am going to bed. Migrate every caller to the new parser in a fresh worktree.
 Done means zero old callers, all parser fixtures pass, and the old API is deleted.
 Keep parser output unchanged. Commit and push slice branches, but do not merge.
 Keep the decision ledger. If the blocker loop is exhausted, stop and write the dossier.
@@ -38,7 +38,7 @@ reconciled and routed to `blocker`, not left waiting for a completion notificati
 ## State and wake mechanisms
 
 The run writes state and its ledger before dispatch. Claude Code uses `.claude/state/` and
-the self-paced `/loop /vistack babysit <slug>`. Completion events wake agent lanes, and
+the self-paced `/loop /vistack:vistack babysit <slug>`. Completion events wake agent lanes, and
 external state such as PR checks is polled at its own change rate; the Monitor section of
 `skills/coordinate/SKILL.md` has the rules. Codex uses `.codex/vistack/state/` and the host's
 recurring-task or background equivalent when available. A persisted `active` monitor flag is
@@ -84,3 +84,19 @@ minutes, a `crash-hunt` started at 01:30 ends by 05:30, before `maintenance` sta
 raising the limit or moving a time can bring them back into overlap, and the later run is then
 skipped. A killed run's leftover
 app and database are cleaned by the next `crash-hunt` pre-boot gate.
+
+## Environment variables
+
+For `scripts/run-routine.sh` and `scripts/run-healthcheck.sh`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `VISTACK_ROUTINE_MAX_MINUTES` | `240` | the watchdog limit for one routine run |
+| `VISTACK_ROUTINE_GRACE_SECONDS` | `30` | wait between TERM and KILL when the watchdog fires |
+| `VISTACK_ROUTINE_DIR` | `~/.vistack/routines` | logs and per-repository locks |
+| `VISTACK_ROUTINE_MODEL` | host default | model for a Claude Code routine |
+| `VISTACK_ROUTINE_PERMISSION_MODE` | `auto` | permission mode for a Claude Code routine |
+| `VISTACK_ROUTINE_BUDGET_USD` | `25` | spend cap for a Claude Code routine |
+| `VISTACK_HEALTHCHECK_DIR` | `~/.vistack/healthchecks` | where a healthcheck report is kept |
+| `VISTACK_HEALTHCHECK_MODEL` | `sonnet` | model for a Claude Code healthcheck |
+| `VISTACK_HOST` | set by both runners | `claude` or `codex`; picks the host's state root |

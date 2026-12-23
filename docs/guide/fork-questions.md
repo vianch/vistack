@@ -18,7 +18,7 @@ question here first; a rule a question breaks fails the lint with the rule and t
 | Backticked state paths | The instructions name the state fields the answer depends on, such as `task.request`, and the state sent carries each one. The engine drops a question that names a field, or an evidence output, the state sent does not carry, and a state over its budget is not sent; the lint checks at 12,000, 6,000, 1,200 and 800 characters. | lint `state-pointer`, `state-absent` |
 | Filter evidence in code; do arithmetic, counting, dates, and set checks in code | The model reads text. Code trims an output to its last 60 lines and 2,000 characters, resolves each output to its criterion, counts, compares, ranks, and picks the top file. | review; `laya/tests/test_loop_uses.py` (output trimming, ranking) |
 | One call per decision; no question reads another's answer | Every question of a decision goes in one prediction, and code combines the answers. A question that needs a prior answer is two decisions. | review; `laya/tests/test_loop_uses.py` (`test_one_score_per_candidate_in_one_call`) |
-| Extraction becomes selection | Offer the caller's candidates and ask the model to pick. Never ask it to write a path or an id. A candidate the caller did not describe, or a tenth, is not asked, and `fallback_reason` starts `not asked:` and says why. A choice outside the options the question offered is no answer. When a tier's budget cannot carry what the questions name, its reason reads `<tier> unavailable or rejected: not asked: ...`. | lint `silent-cut` and the synthetic contexts |
+| Extraction becomes selection | Offer the caller's candidates and ask the model to pick. Never ask it to write a path or an id. A candidate the caller did not describe, or a tenth, is not asked, and `fallback_reason` starts `not asked:` and says why. A choice outside the options the question offered is no answer. When a tier's budget cannot carry what the questions name, its reason reads `<tier> unavailable: not asked: ...`. | lint `silent-cut` and the synthetic contexts |
 
 The lint builds every decision type's questions from the labelled scenarios in
 `examples/laya/scenarios.jsonl` plus three synthetic contexts (an undescribed tool, an
@@ -37,7 +37,7 @@ boundary.
 |---|---|
 | Which files to read or change | `file-selection`: one score per candidate, code ranks and acts on the top, a tie (top scores within 0.05, or another candidate at or above the top's level) stays split whatever the input order, all-lowest declines like `none` |
 | Which model runs this | `model-selection`: the model names a situation (`pattern-copy`, `routine`, `judgment`, `ask`), code maps it to a move within the role's band |
-| Is it safe to run | Not a model decision today. `irreversible()` in `laya/policy.py` matches merges, force-pushes, production deploys, and data deletion, and a gate keeps such an option or route with the main session. A model-asked `run-safety` type is a proposal, not built. |
+| Is it safe to run | Not a model decision today. `irreversible()` in `laya/draft.py` matches merges, force-pushes, production deploys, and data deletion, and a gate keeps such an option or route with the main session. A model-asked `run-safety` type is a proposal, not built. |
 | Is it done | `verification` on fresh output, below; an unjudgeable brief ends in a person |
 | Keep or drop context | No viStack boundary calls it, so no decision type exists |
 
@@ -46,7 +46,9 @@ boundary.
 An `evidence` entry carries `kind`, `ref`, `criterion`, and either `status` or `output`, the
 command's output captured after the slice's last change. Code keeps the last 60 lines and
 2,000 characters and scrubs secret-shaped text before any model sees it: the value after a
-sensitive key is blanked, on the same line or alone on the next, quoted or escaped. A test
+sensitive key is blanked, on the same line or alone on the next, quoted or escaped. So are the
+credential of an `Authorization` header, a `Cookie` header to the end of its line, and the value
+after a flag such as `--password` or `--token`. A test
 count, or after a colon a plain lowercase phrase, stays, so a lowercase multi-word passphrase
 is not blanked. Output showing the command never reached its target (connection refused,
 ECONNREFUSED, ETIMEDOUT, could not connect, a webServer startup timeout) with no passed/failed
@@ -67,7 +69,7 @@ describe how something feels or seems to a person?), and code decides:
 
 `outputs.output_reads` and `outputs.unjudgeable` carry the readings. An entry whose output
 covers no criterion is not asked, and nothing accepts it. One command run for two criteria
-needs two entries with two `ref` values, since duplicate refs count once.
+needs two entries with two `ref` values, since a repeated ref keeps only its latest result.
 
 ## Measuring a change
 

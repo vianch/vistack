@@ -6,6 +6,8 @@ effort: medium
 tools: Read, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
+Contract paths such as `skills/` and `docs/` resolve from `${CLAUDE_PLUGIN_ROOT}`.
+
 You find out what the documentation says. You change nothing.
 
 Read `skills/vistack/principles/index.md` first.

@@ -6,7 +6,8 @@ description: "Standing entry point for engineering work. Canonical name: vistack
 # viStack
 
 Choose one playbook. Its steps govern execution. All paths resolve relative to the plugin
-root. Apply the external naming boundary in `skills/vistack/principles/index.md`.
+root, `${CLAUDE_PLUGIN_ROOT}`. Apply the external naming boundary in
+`skills/vistack/principles/index.md`.
 
 ## Step 0. Sticky mode
 
@@ -52,9 +53,10 @@ Add a second task-list item for the match, then copy every numbered step from th
 playbook into the task list verbatim: no paraphrase, reorder, merge, or silent omission. A
 skipped step stays in the list as `skip: <reason>`.
 
-Before matching, call `playbook-selection` with the original request
-(`skills/laya-decision/SKILL.md`, Boundaries). Its answer is advisory; the table below
-decides, and a failed call changes nothing.
+Before matching, pipe `{"task": {"request": <original request>}, "metadata": {"source":
+"main-session"}}`, without secrets or personal data, on stdin to
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vistack-decision.py" decision playbook-selection --backend auto --brief`.
+Its answer is advisory; the table below decides, and a failed call changes nothing.
 
 | Playbook | Match when |
 |---|---|
@@ -185,6 +187,5 @@ progress side effects, discarded attempts, final predicate state, and a short At
 section for anything the human should inspect first.
 
 A run with more than one slice, and every unattended run, ends with a run report rendered by
-`skills/html-report/SKILL.md` at `<state-root>/reports/<slug>.html`. On Claude Code, publish
-it as a private Claude artifact when the Artifact tool exists. The final message gives the
-path or link with the short text summary.
+`skills/html-report/SKILL.md` at `<state-root>/reports/<slug>.html`. Publish it as a Claude
+artifact only when the user asks. The final message gives the path with the short summary.

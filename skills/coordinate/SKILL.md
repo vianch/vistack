@@ -33,11 +33,12 @@ blocker and do not dispatch.
   for missing events. Apply the stall rule then.
 - For external state, poll about every 5 minutes during CI or preview builds and every
   20 to 30 minutes for reviewers.
-- On Claude Code use self-paced `/loop /vistack babysit <slug>` with those intervals.
-  Fall back to `/loop 10m /vistack babysit <slug>`. A headless session waits for completion
+- On Claude Code use self-paced `/loop /vistack:vistack babysit <slug>` with those intervals.
+  Fall back to `/loop 10m /vistack:vistack babysit <slug>`. A headless session waits for completion
   events itself and records `monitor.mechanism` as `headless-session`.
 
-Read PRs once per pass with `python3 scripts/watch-pr.py --pr <n,…> --status-only`.
+Read PRs once per pass with
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/watch-pr.py" --pr <n,…> --status-only`.
 Alternatively use one long-running watcher with `--interval <s> --timeout <s>` in place of
 `--status-only`. Its exit wakes the coordinator. Record it as the mechanism when the host
 lacks one. Never run two monitors or watchers. The watcher only reads GitHub.
@@ -140,14 +141,14 @@ monitor restarts, reconciliation, verification and reports. Use the vocabulary i
   and record `pilot-passed`. A pilot that fails gets its brief fixed before any other lane
   starts, so a brief defect costs one lane instead of the wave.
 - Write a standalone brief in two parts per `skills/guard-the-context-window/SKILL.md`.
-  Keep the header identical for the role. Include role, `skills/vistack/principles/index.md`,
-  forbidden actions, stop rules and report format. Append only this slice's goal, allowed
-  and excluded files, `file:line` context, checks, exact commands and timebox. Reuse plan
-  fields. Use `skills/prompt-enhancer/SKILL.md` only for restructuring.
-- End each worker report with **Facts** (criterion, result, `file:line` or command evidence),
-  **Decisions** (choice and reason), **Open questions** (including unverified checks).
-  Keep full logs at their paths. Read these sections and log decisions before dispatching
-  dependent work. Pass on only relevant changes and evidence pointers.
+  Keep the header identical for the role. Include role, the absolute plugin root that contract
+  paths resolve against, forbidden actions, stop rules and report format. Append only this
+  slice's goal, allowed and excluded files, `file:line` context, checks, exact commands and
+  timebox. Reuse plan fields. Use `skills/prompt-enhancer/SKILL.md` only for restructuring.
+- A worker reports once, in the shape its agent file gives under Outputs or Exit criteria. It
+  adds **Decisions** (choice and reason) and **Open questions** (including unverified checks)
+  when it has any and that shape allows more. Keep full logs at their paths. Read them and log
+  decisions before dispatching dependent work. Pass on only relevant changes and evidence pointers.
 - Drain each completion in Transition order, then dispatch eligible work.
 - No commit, artifact, check delta or report by the expected runtime means a stall.
   Route to `unblock` or replace the lane after the playbook limit. If two iterations produce

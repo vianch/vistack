@@ -1,4 +1,4 @@
-import { isOpen } from './monitors'
+import { isOpen } from './monitor-row'
 
 import type { DeckMonitor, MonitorRelaunch } from '../../types'
 

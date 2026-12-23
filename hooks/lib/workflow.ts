@@ -1,11 +1,8 @@
 // Reads viStack run state as written by skills/coordinate: <state-root>/<slug>.json is where
 // the run is, <slug>.tsv the append-only ledger (ts phase slice decision reason evidence result).
+import { record, text } from './read'
+
 import type { DeckPr, DeckRun, DeckSlice } from '../../types'
-
-const str = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
-
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 
 export const parseRun = (slug: string, root: string, source: string): DeckRun | null => {
   let value: unknown
@@ -22,12 +19,12 @@ export const parseRun = (slug: string, root: string, source: string): DeckRun | 
     const blockers = Array.isArray(slice.blockers) ? slice.blockers.length : 0
     const pr = slice.pr === null || slice.pr === undefined ? undefined : String(slice.pr)
     const fields = {
-      agent: str(slice.agent),
-      branch: str(slice.branch),
-      model: str(slice.model),
-      phase: str(slice.phase),
+      agent: text(slice.agent),
+      branch: text(slice.branch),
+      model: text(slice.model),
+      phase: text(slice.phase),
       pr,
-      worktree: str(slice.worktree),
+      worktree: text(slice.worktree),
     }
 
     return {
@@ -38,16 +35,16 @@ export const parseRun = (slug: string, root: string, source: string): DeckRun | 
   })
   const monitor = record(run.monitor)
   const fields = {
-    mode: str(run.mode),
-    monitor: str(monitor.status),
-    objective: str(run.objective),
-    playbook: str(run.playbook),
+    mode: text(run.mode),
+    monitor: text(monitor.status),
+    objective: text(run.objective),
+    playbook: text(run.playbook),
   }
 
   return {
     root,
     slices,
-    slug: str(run.slug) ?? slug,
+    slug: text(run.slug) ?? slug,
     ...Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined)),
   }
 }
@@ -136,13 +133,13 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 // A check-run or status context with GraphQL's nulls dropped; a pending status counts as running.
 const checkOf = (raw: unknown): GhCheck => {
   const node = record(raw)
-  const state = str(node.state)
+  const state = text(node.state)
 
   return {
-    ...(str(node.name) === undefined ? {} : { name: str(node.name) }),
-    ...(str(node.context) === undefined ? {} : { context: str(node.context) }),
-    ...(str(node.conclusion) === undefined ? {} : { conclusion: str(node.conclusion) }),
-    ...(str(node.status) === undefined ? {} : { status: str(node.status) }),
+    ...(text(node.name) === undefined ? {} : { name: text(node.name) }),
+    ...(text(node.context) === undefined ? {} : { context: text(node.context) }),
+    ...(text(node.conclusion) === undefined ? {} : { conclusion: text(node.conclusion) }),
+    ...(text(node.status) === undefined ? {} : { status: text(node.status) }),
     ...(state === undefined ? {} : { state }),
     ...(state === 'PENDING' || state === 'EXPECTED' ? { status: 'IN_PROGRESS' } : {}),
   }
@@ -165,13 +162,13 @@ export const parsePrSearch = (stdout: string): DeckPr[] => {
       const contexts = list(record(record(commit.statusCheckRollup).contexts).nodes).map(checkOf)
 
       return {
-        branch: str(pr.headRefName) ?? '',
+        branch: text(pr.headRefName) ?? '',
         isDraft: pr.isDraft === true,
         number: pr.number as number,
-        repo: str(record(pr.repository).nameWithOwner) ?? '',
-        review: str(pr.reviewDecision) ?? 'NONE',
-        title: str(pr.title) ?? '',
-        url: str(pr.url) ?? '',
+        repo: text(record(pr.repository).nameWithOwner) ?? '',
+        review: text(pr.reviewDecision) ?? 'NONE',
+        title: text(pr.title) ?? '',
+        url: text(pr.url) ?? '',
         ...checksSummary(contexts),
       }
     })

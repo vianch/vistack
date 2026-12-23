@@ -3,12 +3,20 @@
 # printed something, so a quiet run leaves no file.
 set -eu
 
-usage="usage: run-healthcheck.sh <transcript-healthcheck|routine-healthcheck> <claude|codex|opencode>"
+usage="usage: run-healthcheck.sh <transcript-healthcheck|routine-healthcheck> <claude|codex>"
 routine="${1:?$usage}"
 host="${2:?$usage}"
 case "$routine" in
   transcript-healthcheck | routine-healthcheck) ;;
   *) echo "unknown routine: $routine" >&2; exit 64 ;;
+esac
+case "$host" in
+  claude | codex) ;;
+  opencode)
+    echo "opencode is refused: opencode run has no read-only option, and a healthcheck must not change anything; use claude or codex" >&2
+    exit 64
+    ;;
+  *) echo "unknown host: $host" >&2; exit 64 ;;
 esac
 
 report_dir="${VISTACK_HEALTHCHECK_DIR:-$HOME/.vistack/healthchecks}"
@@ -26,10 +34,6 @@ case "$host" in
     VISTACK_HOST=codex codex exec --ephemeral --sandbox read-only --skip-git-repo-check -C "$HOME" \
       -o "$output" "\$vistack:$routine $instruction" >/dev/null
     ;;
-  opencode)
-    opencode run --dir "$HOME" "Run the $routine skill. $instruction" >"$output"
-    ;;
-  *) echo "unknown host: $host" >&2; exit 64 ;;
 esac
 
 if grep -q '[^[:space:]]' "$output"; then

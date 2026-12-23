@@ -17,8 +17,8 @@ claims, and leaves no half-written checkpoint.
 7. Release shared QA or environment claims through the repository procedure.
 8. Write the final state with every phase, branch, SHA, PR, blocker, retry count, and resume
    note. Append one `paused` ledger row per slice.
-9. Update the session record or host-local equivalent with the resume command
-   `/vistack session-pickup <slug>`.
-10. Report done work, paused work, blockers, the state path, the ledger path, and the first
-    action on resume. Leave no credential or scratch artifact in a tracked path. Render the
+9. Update the session record or host-local equivalent.
+10. Report done work, paused work, blockers, the state path, the ledger path, the first
+    action on resume, and the resume command `/vistack:vistack session-pickup <slug>` in this thread,
+    never on the issue. Leave no credential or scratch artifact in a tracked path. Render the
     run report with `skills/html-report/SKILL.md` so the resume point is readable.

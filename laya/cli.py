@@ -3,15 +3,22 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import json
 from pathlib import Path
 import sys
+from typing import Any, Mapping
 
+from .approvals import approving_flags, unapproved_tiers
+from .endpoints import ollama_url_variable
 from .engine import BACKENDS, CONSULT_MODES, FALLBACKS, DecisionEngine
-from .config import Settings, default_history_path, read_settings, resolve_config_path, write_enabled
+from .config import Settings, default_config_path, default_history_path, read_settings, resolve_config_path, usable_settings, write_enabled
 from .feedback import feedback, fork_summary
+from .files import cache_dir, real_location, to_json
 from .history import HistoryStore
 from .ollama_models import OLLAMA_MODELS, describe, supported_ollama_model, unsupported_reason
+from .outages import OUTAGES_NAME, Outages
+from .redaction import redact, scrub_secrets
 from .schema import DECISION_TYPES, OPEN_ACTION_TYPES
 from .server import serve
 
@@ -38,8 +45,12 @@ def _history(args: argparse.Namespace) -> str:
     return args.history or default_history_path()
 
 
+def _outages() -> Outages:
+    return Outages(cache_dir() / OUTAGES_NAME)
+
+
 def _engine(args: argparse.Namespace) -> DecisionEngine:
-    settings = read_settings(args.config)
+    settings = usable_settings(args.config, typed_url=args.ollama_url)
     enabled = settings.enabled and not args.disable_laya
     return DecisionEngine(
         backend=args.backend if enabled else "deterministic",
@@ -56,6 +67,13 @@ def _engine(args: argparse.Namespace) -> DecisionEngine:
         min_confidence=args.min_confidence,
         timeout_ms=args.timeout_ms,
         history_path=None if args.no_history else _history(args),
+        outages=_outages(),
+        settings_problem=settings.problem,
+        unapproved={
+            tier: f"not approved for this project; run `{_approving_command(ignored, args.config)}`"
+            for tier, ignored in unapproved_tiers(settings.ignored).items()
+            if enabled and getattr(args, tier, None) is not False
+        },
     )
 
 
@@ -171,6 +189,7 @@ def _configured_engine(settings: Settings) -> DecisionEngine:
         ollama_keep_alive=settings.ollama_keep_alive,
         fallback=settings.fallback,
         consult=settings.consult,
+        outages=_outages(),
     )
 
 
@@ -191,7 +210,9 @@ def _ollama_status(engine: DecisionEngine) -> dict:
     if supported and floor is None:
         floor = OLLAMA_MODELS[supported].min_confidence
     report = {"model": model, **inventory, "missing": missing, "min_confidence": floor}
-    if model and not supported:
+    if engine.ollama_problem:
+        report["hint"] = engine.ollama_problem
+    elif model and not supported:
         report["hint"] = unsupported_reason(model)
     elif model and not reachable:
         report["hint"] = f"start Ollama with `ollama serve`, or point OLLAMA_HOST or --ollama-url at it ({inventory['url']})"
@@ -241,10 +262,37 @@ def _preload_ollama(engine: DecisionEngine) -> dict:
     from .system_one import OllamaBackend
 
     try:
-        OllamaBackend(engine.ollama_model, url=engine.ollama_url, keep_alive=engine.ollama_keep_alive).warm()
+        backend = OllamaBackend(engine.ollama_model, url=engine.ollama_url, keep_alive=engine.ollama_keep_alive)
+        backend.warm()
+        engine.outages.answered(f"ollama:{engine.ollama_model}", backend)
     except Exception as exc:
         return {"preloaded": False, "preload_error": str(exc) or type(exc).__name__}
     return {"preloaded": True, "preload_error": None}
+
+
+def _approving_command(ignored: Mapping[str, Any], config: str | None) -> str:
+    command = ["decisions on", *approving_flags(ignored)]
+    if config and real_location(Path(config)) != real_location(Path(default_config_path())):
+        from shlex import quote
+
+        command.append(f"--config {quote(config)}")
+    return " ".join(command)
+
+
+def _settings_hint(settings: Settings, config: str | None) -> str | None:
+    steps = []
+    if settings.problem:
+        steps.append(f"no decision model runs until the settings are repaired: {settings.problem}")
+    if settings.ignored:
+        steps.append(
+            f"ignoring {', '.join(settings.ignored)}, which only the project's switch file sets"
+            + (f"; {ollama_url_variable()} names another machine, so the model's use of it is yours to approve" if "ollama_model" in settings.ignored else "")
+            + f"; to approve, run `{_approving_command(settings.ignored, config)}`"
+        )
+    leftovers = _obsolete_hint(settings)
+    if leftovers:
+        steps.append(leftovers)
+    return "; ".join(steps) or None
 
 
 def _obsolete_hint(settings: Settings) -> str | None:
@@ -257,11 +305,11 @@ def _obsolete_hint(settings: Settings) -> str | None:
 
 
 def _status(args: argparse.Namespace) -> dict:
-    from .system_one import default_status_path, jev_api_key, probe_cloudflare, probe_jev, probe_ollama, read_status
+    from .system_one import default_status_path, jev_api_key, jev_refusal, probe_cloudflare, probe_jev, probe_ollama
 
-    settings = read_settings(args.config)
+    settings = usable_settings(args.config)
     engine = _configured_engine(settings)
-    refused = read_status(default_status_path())
+    problem = settings.problem or engine.problem
     report = {
         "enabled": settings.enabled,
         "config": str(resolve_config_path(args.config)),
@@ -269,37 +317,51 @@ def _status(args: argparse.Namespace) -> dict:
         "ladder": ["deterministic", *(name for name, _ in engine.ladder())],
         "consult": engine.consult,
         "python": sys.executable,
-        "jev": {"enabled": engine.jev, "key": bool(jev_api_key()), "refused": refused or None},
+        "jev": {"enabled": engine.jev, "key": bool(jev_api_key()), "refused": jev_refusal(default_status_path())},
         "cloudflare": _cloudflare_status(engine),
         "fallback": settings.fallback,
         "ollama": _ollama_status(engine),
         "obsolete": {"fields": list(settings.obsolete_fields), "env": list(settings.obsolete_env)},
+        "approval": redact({"approved": settings.approved, "ignored": settings.ignored}),
     }
-    tally = fork_summary(default_history_path())
+    if problem:
+        report["problem"] = problem
+    try:
+        tally, unreadable = fork_summary(default_history_path()), {}
+    except (OSError, ValueError) as exc:
+        tally, unreadable = {"forks": 0, "sharp": 0, "split": 0, "by_type": {}}, {"error": str(exc)}
     report["forks"] = {
         "forks": tally["forks"],
         "sharp": tally["sharp"],
         "split": tally["split"],
         "by_type": {name: {key: bucket[key] for key in ("forks", "sharp", "mean_confidence")} for name, bucket in tally["by_type"].items()},
+        **unreadable,
     }
-    hint = _obsolete_hint(settings)
+    hint = _settings_hint(replace(settings, problem=problem), args.config)
     if hint:
         report["hint"] = hint
     if args.probe:
         # A key alone is not consent to a billed call that sends state off the machine.
-        if engine.jev:
+        if settings.enabled and engine.jev:
             report["jev"]["probe"] = probe_jev()
-        if engine.cloudflare:
+        if settings.enabled and engine.cloudflare:
             probe = probe_cloudflare()
             # Rebuilt after the call, so the budget shows what the probe spent.
             report["cloudflare"] = {**_cloudflare_status(engine), "probe": probe}
-        if engine.ollama_model:
+        if settings.enabled and engine.ollama_model:
             report["ollama"]["probe"] = probe_ollama(engine.ollama_model, engine.ollama_url)
     return report
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = build_parser().parse_args(argv)
+    try:
+        _run(build_parser().parse_args(argv))
+    except (OSError, RecursionError, ValueError) as exc:
+        print(f"vistack-decision: {scrub_secrets(str(exc))}", file=sys.stderr)
+        sys.exit(1)
+
+
+def _run(args: argparse.Namespace) -> None:
     if args.command == "decision":
         context = _json_context(args)
         _require_options(args.decision_type, context)
@@ -308,9 +370,9 @@ def main(argv: list[str] | None = None) -> None:
         if args.brief and result.fork == "sharp":
             for key in ("alternatives", "change_conditions", "created_at", "evidence_considered", "probabilities"):
                 del payload[key]
-            print(json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False))
+            print(to_json(payload, separators=(",", ":"), sort_keys=True))
         else:
-            print(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False))
+            print(to_json(payload, indent=2, sort_keys=True))
         return
     if args.command == "serve":
         engine = _engine(args)

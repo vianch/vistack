@@ -8,22 +8,17 @@ Counting, comparing numbers, set intersection, presence checks, and dates stay i
 
 from __future__ import annotations
 
-from functools import lru_cache
-import json
-from pathlib import Path
 import re
 from typing import Any, Mapping
 
-from .policy import judged_evidence, score_classes, select_playbook
-from .schema import DecisionContext, OPEN_ACTION_TYPES, PLAYBOOKS, redact, trim_output
+from .draft import callers_descriptions
+from .evidence import judged_evidence
+from .redaction import redact
+from .routing import candidate_playbooks, route_descriptions
+from .schema import MAX_CHOICE_OPTIONS, OPEN_ACTION_TYPES, DecisionContext
+from .state import MAX_STATE_CHARS, payload_of, present, size_of, state_for_laya
 
-# Decision models degrade with large option sets (the Laya model card names 20), and confidence
-# from 11 or more options measured uncalibrated. Keep each choice at 10 options or fewer, well
-# inside Ollama's 2 to 26.
-MAX_CHOICE_OPTIONS = 10
-# The state budget for a backend that does not declare its own ``max_state_chars``.
-MAX_STATE_CHARS = 12000
-MIN_OUTPUT_TAIL_CHARS = 200
+
 EXIT_OPTIONS = frozenset({"ask", "no-change", "none", "not-a-slice", "unclear"})
 ACTION_QUESTION = {
     "intake-analysis": "readiness",
@@ -40,8 +35,6 @@ ACTION_QUESTION = {
     "tool-selection": "tool",
     "file-selection": "file",
 }
-ROUTER = Path(__file__).resolve().parents[1] / "skills" / "vistack" / "SKILL.md"
-_ROUTE_ROW = re.compile(r"^\| `([a-z0-9-]+)` \| (.+?) \|\s*$", re.M)
 _STATE_PATH = re.compile(r"`((?:task|current_state|evidence|constraints|history|playbook|available_actions)(?:\[\])?(?:\.[A-Za-z_][\w-]*(?:\[\])?)*)`")
 
 
@@ -77,51 +70,6 @@ def file_question(index: int) -> str:
     return f"file_{index + 1}"
 
 
-def _payload(context: DecisionContext) -> dict[str, Any]:
-    criteria = {position: text for position, _, text in judged_evidence(context) if text} if context.decision_type == "verification" else {}
-    return {
-        "decision_type": context.decision_type,
-        "task": context.task,
-        "playbook": context.playbook,
-        "current_state": context.current_state,
-        "evidence": [
-            {
-                key: value
-                for key, value in (
-                    ("kind", item.kind),
-                    ("ref", item.ref),
-                    ("summary", item.summary),
-                    ("criterion", criteria.get(position, item.criterion)),
-                    ("status", item.status),
-                    ("output", item.output),
-                )
-                if value
-            }
-            for position, item in enumerate(context.evidence)
-        ],
-        "constraints": context.constraints,
-        "history": list(context.history[-3:]),
-        "available_actions": list(context.available_actions),
-    }
-
-
-def _values(state: Any, path: str) -> list[Any]:
-    found = [state]
-    for part in path.replace("[]", ".[]").split("."):
-        step: list[Any] = []
-        for value in found:
-            if part == "[]":
-                step.extend(value if isinstance(value, list) else [])
-            elif isinstance(value, Mapping) and part in value:
-                step.append(value[part])
-        found = step
-    return found
-
-
-def _present(state: Mapping[str, Any], path: str) -> bool:
-    return any(value not in (None, "", [], {}) for value in _values(state, path))
-
-
 def _join(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" and {items[-1]}"
 
@@ -129,13 +77,13 @@ def _join(items: list[str]) -> str:
 def _fields(context: DecisionContext, *paths: str) -> str:
     """The named paths the context carries, in backticks; the first path when it carries none."""
 
-    payload = _payload(context)
-    found = [path for path in paths if _present(payload, path)] or [paths[0]]
+    payload = payload_of(context)
+    found = [path for path in paths if present(payload, path)] or [paths[0]]
     return _join([f"`{path}`" for path in found])
 
 
 def _has(context: DecisionContext, path: str) -> bool:
-    return _present(_payload(context), path)
+    return present(payload_of(context), path)
 
 
 def _option_texts(question: Mapping[str, Any]) -> list[Any]:
@@ -148,58 +96,16 @@ def named_paths(questions: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(path for text in texts for path in _STATE_PATH.findall(text)))
 
 
-@lru_cache(maxsize=1)
-def route_descriptions() -> dict[str, str]:
-    """Each playbook's "Match when" text from the router's route table, the one home of it."""
-
-    try:
-        text = ROUTER.read_text(encoding="utf-8")
-    except OSError:
-        return {}
-    _, found, rest = text.partition("| Playbook | Match when |")
-    return {match.group(1): match.group(2).strip() for match in _ROUTE_ROW.finditer(rest.split("\n\n", 1)[0])} if found else {}
-
-
-def candidate_playbooks(context: DecisionContext) -> tuple[str, ...]:
-    """Keep each choice question within Laya's documented option budget, its exit included."""
-
-    if context.available_actions:
-        candidates = [item for item in context.available_actions if item in PLAYBOOKS]
-    else:
-        candidates = []
-    if not candidates:
-        selected, _, _ = select_playbook(context)
-        family = {
-            "intake": ("intake", "investigation", "feature", "bug-fix", "refactor", "prototype"),
-            "investigation": ("investigation", "prototype", "multi-phase-plan", "intake"),
-            "bug-fix": ("bug-fix", "blocker", "qa-verification", "investigation", "intake"),
-            "feature": ("feature", "design-implementation", "prototype", "multi-phase-plan", "intake"),
-            "refactor": ("refactor", "multi-phase-plan", "prototype", "intake"),
-            "maintenance": ("maintenance", "refactor", "bug-fix", "investigation", "intake"),
-            "crash-hunt": ("crash-hunt", "bug-fix", "investigation", "intake"),
-            "perf-issue": ("perf-issue", "prototype", "investigation", "feature", "multi-phase-plan"),
-            "pr-stack": ("pr-stack", "qa-verification", "babysit"),
-            "babysit": ("babysit", "session-pickup", "pause-safely", "blocker"),
-            "session-pickup": ("session-pickup", "babysit", "pause-safely"),
-            "improve": ("improve", "authoring-skill", "investigation", "intake"),
-        }
-        # The runner-up classes carry real signal from the request; the family adds the
-        # routes a human most often corrects toward.
-        ranked = [item for item in score_classes(context).ranked()[:3] if item in PLAYBOOKS]
-        candidates = [selected, *ranked, *family.get(selected, (selected, "intake", "investigation", "multi-phase-plan"))]
-    return tuple(dict.fromkeys(item for item in candidates if item in PLAYBOOKS))[: MAX_CHOICE_OPTIONS - 1]
-
-
 def _exit_for(options: Mapping[str, str]) -> str:
     return next(item for item in ("none", "unclear", "ask") if item not in options)
 
 
 def open_options(context: DecisionContext) -> dict[str, str]:
-    """The caller's candidates with the caller's descriptions; never cut, never self-described."""
+    """The caller's candidates by safe name with the caller's descriptions; never cut, never
+    self-described."""
 
     noun, key = ("tool", "tools") if context.decision_type == "tool-selection" else ("file", "file_summaries")
-    described = context.task.get(key) if isinstance(context.task.get(key), Mapping) else {}
-    options = {item: str(described.get(item) or "").strip() for item in context.available_actions}
+    options = {context.names[item]: text.strip() for item, text in callers_descriptions(context, key).items()}
     if len(options) > MAX_CHOICE_OPTIONS - 1:
         raise NoQuestion(f"{len(options)} candidate {noun}s exceed the {MAX_CHOICE_OPTIONS - 1} a choice carries beside its exit; narrow the candidates")
     bare = [item for item, text in options.items() if not text or text.lower() == item.lower()]
@@ -353,14 +259,14 @@ def questions_for(context: DecisionContext) -> dict[str, dict[str, Any]]:
         }
     if decision_type == "verification":
         judged = judged_evidence(context)
-        unread = [item.ref for _, item, text in judged if text is None]
+        unread = [context.names[item.ref] for _, item, text in judged if text is None]
         if unread:
             raise NoQuestion(f"{', '.join(unread[:3])} carries output but covers no acceptance criterion, so no question would read it")
         if judged:
             return {
                 **{
                     holds_question(position): _noul(
-                        f'Does the output captured from "{item.ref}", in `evidence[].output`, show that the criterion beside it in `evidence[].criterion` holds?'
+                        f'Does the output captured from "{context.names[item.ref]}", in `evidence[].output`, show that the criterion beside it in `evidence[].criterion` holds?'
                     )
                     for position, item, _ in judged
                 },
@@ -433,85 +339,20 @@ def sent(
     state cannot fit the budget or the fork's verdict questions name what it does not carry."""
 
     state = state_for_laya(context, max_chars=max_chars)
-    if _size(state) > max_chars:
-        raise NoQuestion(f"the state needs {_size(state)} characters, over the {max_chars}-character budget")
-    outputs = {name: (position, item.ref) for position, item, _ in judged_evidence(context) if (name := holds_question(position)) in questions}
+    if size_of(state) > max_chars:
+        raise NoQuestion(f"the state needs {size_of(state)} characters, over the {max_chars}-character budget")
+    outputs = {name: (position, context.names[item.ref]) for position, item, _ in judged_evidence(context) if (name := holds_question(position)) in questions}
     kept: dict[str, dict[str, Any]] = {}
     dropped: list[str] = []
     for name, question in questions.items():
-        absent = [path for path in named_paths({name: question}) if not _present(state, path)]
+        absent = [path for path in named_paths({name: question}) if not present(state, path)]
         if absent or (name in outputs and not _carries_output(state, *outputs[name])):
             dropped.append(name)
         else:
-            kept[name] = dict(question)
+            kept[name] = redact(question, max_string=None, names=context.names)
     missing = [name for name in _verdict_questions(context, questions) if name in dropped]
     if missing:
         raise NoQuestion(f"the {max_chars}-character state does not carry what {_join(missing)} names")
     if outputs and not any(name in kept for name in outputs):
         raise NoQuestion(f"the {max_chars}-character state carries none of the judged outputs")
     return state, kept
-
-
-def _size(value: Any) -> int:
-    return len(json.dumps(value, sort_keys=True, ensure_ascii=False))
-
-
-def _with_output_tails(state: dict[str, Any], outputs: list[str | None], max_chars: int, *, drop_last_outputs: bool = False) -> dict[str, Any]:
-    outputs = list(outputs)
-    while True:
-        count = sum(1 for output in outputs if output)
-        if not count:
-            return state
-        share = max(MIN_OUTPUT_TAIL_CHARS, (max_chars - _size(state)) // count)
-        while True:
-            fitted = {
-                **state,
-                "evidence": [{**entry, "output": trim_output(output, max_chars=share)} if output else entry for entry, output in zip(state["evidence"], outputs)],
-            }
-            if _size(fitted) <= max_chars:
-                return fitted
-            if share == MIN_OUTPUT_TAIL_CHARS:
-                break
-            share = max(MIN_OUTPUT_TAIL_CHARS, share * 3 // 4)
-        if not drop_last_outputs:
-            return fitted
-        outputs[max(index for index, output in enumerate(outputs) if output)] = None
-
-
-def state_for_laya(context: DecisionContext, *, max_chars: int = MAX_STATE_CHARS) -> dict[str, Any]:
-    """Build a bounded state payload; avoid sending whole ledgers or secrets to the model."""
-
-    payload = redact(_payload(context))
-    if _size(payload) <= max_chars:
-        return payload
-    # Shorten long strings first; the acceptance criteria and state flags drive the answer
-    # and the safety gates, so they survive before whole sections are dropped. Shortening keeps
-    # the head of a string, so evidence output, whose verdict is at its end, is cut separately.
-    outputs = [entry.get("output") for entry in payload["evidence"]]
-    bare = {**payload, "evidence": [{key: value for key, value in entry.items() if key != "output"} for entry in payload["evidence"]]}
-    shortened = _with_output_tails(redact(bare, max_string=400), outputs, max_chars)
-    if _size(shortened) <= max_chars:
-        return shortened
-    keep_state = ("phase", "status", "blockers", "stalled", "attempts", "dependencies_satisfied", "next_action")
-    judged = {position: text for position, _, text in judged_evidence(context) if text} if context.decision_type == "verification" else {}
-    smallest = redact(
-        {
-            "decision_type": context.decision_type,
-            "task": {
-                key: context.task.get(key)
-                for key in ("title", "request", "acceptance_criteria", "finish_condition", "estimated_changed_lines", "file_summaries")
-                if context.task.get(key) is not None
-            },
-            "playbook": context.playbook,
-            "current_state": {key: context.current_state.get(key) for key in keep_state if key in context.current_state},
-            "evidence": [
-                {"kind": item.kind, "ref": item.ref, **({"criterion": judged[position]} if position in judged else {})}
-                for position, item in enumerate(context.evidence[:20])
-            ],
-            "constraints": context.constraints,
-            "available_actions": list(context.available_actions),
-        },
-        max_string=200,
-    )
-    tails = [item.output if position in judged else None for position, item in enumerate(context.evidence[:20])]
-    return _with_output_tails(smallest, tails, max_chars, drop_last_outputs=True)

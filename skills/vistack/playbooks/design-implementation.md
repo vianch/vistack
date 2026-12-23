@@ -27,11 +27,11 @@
 11. Run lint and tests. Pass the diff through comment cleanup
     (`skills/pruning-comments/SKILL.md`).
 12. Open each slice as a draft PR with screenshots and deviations. Attach new screenshots
-    directly with `gh --attach`, following [GitHub attachments](../../docs/guide/github-attachments.md),
-    then assign reviewers.
+    directly with `gh --attach`, following
+    [GitHub attachments](../../../docs/guide/github-attachments.md), then assign reviewers.
 13. Re-check the Figma nodes for changes since implementation, then dispatch interactive QA
-    on the preview to a background `qa-verifier` lane and run `health-check` against the
-    references once it completes.
+    on the preview to a background `qa-verifier` lane. Once it completes, run `health-check`
+    against the references, briefed by `skills/coordinate/references/health-check.md`.
 14. When the router's Final report rule applies, render the run report with
     `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor `done`
     checkpoint on every frame's parity evidence and the deviation list before calling the

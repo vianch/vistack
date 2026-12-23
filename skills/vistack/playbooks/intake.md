@@ -20,6 +20,8 @@ and `grooming` fork calls are in the Boundaries table in `skills/laya-decision/S
    command, or an artifact.
 7. Resolve the host paths. Write `<state-root>/<slug>.json` with the ticket, predicate,
    unchanged behavior, impact-map path, and next playbook. Open `<state-root>/<slug>.tsv`.
-8. Upsert the session record or host-local equivalent. Do not create duplicate run records.
+8. Skip the session comment: an intake run has neither a slice nor a PR
+   (`skills/session-ledger/SKILL.md`). The state file is the run's record; do not create a
+   second one.
 9. Hand off to the matching playbook, or `autopilot-stack` when the ticket is groomed and
    the user requested unattended execution. Record the handoff in the ledger.

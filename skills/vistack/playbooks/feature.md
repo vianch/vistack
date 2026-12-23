@@ -29,8 +29,8 @@ owner stays responsible for the design and reviews delegated implementation.
     (`skills/coordinate/SKILL.md`, QA lanes). It captures a screenshot at every assertion
     point, records each browser scenario with `skills/qa-video/SKILL.md`, and traces every
     scenario to a diff hunk.
-11. Run `health-check` independently once the QA lane completes. A finding returns to the
-    owning slice only.
+11. Run `health-check` independently once the QA lane completes, briefed by
+    `skills/coordinate/references/health-check.md`. A finding returns to the owning slice only.
 12. Clear review automation comments through the project skill. Update state, ledger, and the
     session record on every transition.
 13. When the router's Final report rule applies, render the run report with

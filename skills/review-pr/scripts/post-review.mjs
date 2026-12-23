@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { rightSideLines } from "./diff-lines.mjs";
+import { refuseReviewSecrets, refuseSecrets } from "./outgoing-secrets.mjs";
 import { PostReviewError, refuse } from "./review-error.mjs";
 import { buildReview, commentLocation, isText, shaPattern, validateFindings } from "./review-payload.mjs";
 
@@ -146,12 +147,14 @@ const callGh = (gh, host, args, input) => {
 export const postReview = ({ meta, diffText, findings, realms, dryRun, oncePerHead = false, pending = false, gh }) => {
   const pr = parsePrRef(meta?.url);
   checkRealm(pr, realms);
+  const checkedFindings = validateFindings(findings);
   const { payload, inline, folded } = buildReview({
-    findings: validateFindings(findings),
+    findings: checkedFindings,
     diffLines: rightSideLines(diffText),
     headSha: meta.headRefOid,
     pending,
   });
+  refuseReviewSecrets({ findings: checkedFindings, inline, payload });
   if (dryRun) return { posted: false, payload, lines: planLines({ inline, folded }) };
 
   const base = `repos/${pr.owner}/${pr.repo}/pulls/${pr.number}`;
@@ -241,6 +244,7 @@ export const postReply = ({ prUrl, commentId, kind: kindName, body, realms, head
   if (!/^[1-9]\d*$/.test(String(commentId))) throw new PostReviewError(`--comment must be a numeric comment id, got ${commentId}`);
   if (headSha !== undefined && !shaPattern.test(headSha)) throw new PostReviewError(`--head must be a full 40-character SHA, got ${headSha}`);
   const answer = checkReplyText(String(body ?? "").trim());
+  refuseSecrets([["the reply body", answer]]);
 
   const repoBase = `repos/${pr.owner}/${pr.repo}`;
   const prName = `${pr.owner}/${pr.repo}#${pr.number}`;

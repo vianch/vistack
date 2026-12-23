@@ -12,7 +12,7 @@ cd "$repo" || exit 1
 printf "WORKTREE\tBRANCH\tHEAD\tAGE\tSTATUS\tREMOTE\n"
 now=$(date +%s)
 
-git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r worktree; do
+git worktree list --porcelain | sed -n 's/^worktree //p' | while read -r worktree; do
   head=$(git -C "$worktree" rev-parse --short HEAD 2>/dev/null || echo "unknown")
   branch=$(git -C "$worktree" symbolic-ref --quiet --short HEAD 2>/dev/null || echo "detached")
   timestamp=$(git -C "$worktree" log -1 --format='%ct' HEAD 2>/dev/null || echo 0)

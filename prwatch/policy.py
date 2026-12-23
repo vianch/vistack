@@ -33,15 +33,12 @@ class Thread:
     path: str
     line: int | None
     author: str
-    body: str
 
 
 @dataclass(frozen=True)
 class Snapshot:
     number: int
-    url: str
     state: str
-    is_draft: bool
     mergeable: str
     merge_state: str
     review_decision: str | None

@@ -1,7 +1,9 @@
 // The review watch as the deck sees it: its state file (schema in
 // skills/review-watch/references/data.md; watch-state.mjs is the only writer) and the decision
-// to arm, rotate, or retire this session's /loop. Pure; register.tsx reads the file and acts.
-import { isOpen } from './monitors'
+// to arm, rotate, or retire this session's /loop. Pure; hooks/engine/review-watch.ts reads the file
+// and acts.
+import { isOpen } from './monitor-row'
+import { isRecord } from './read'
 import { isInRealm } from './realm'
 
 import type { DeckMonitor, DeckReviewWatch, DeckWatchItem, DeckWatchPost } from '../../types'
@@ -11,7 +13,7 @@ export const STALE_AFTER_MS = 40 * 60_000
 export const ROTATE_BEFORE_MS = 12 * 3_600_000
 // `$.command.run` queues until the session is idle, so an arm gets this long to show up.
 export const ARM_RETRY_MS = 40 * 60_000
-// CronCreate's recurring jobs auto-expire after 7 days (T291:15734); monitors.ts has a private twin.
+// CronCreate's recurring jobs auto-expire after 7 days (T291:15734); monitor-calls.ts has a private twin.
 export const CRON_LIFE_MS = 7 * 24 * 3_600_000
 export const CLEAN_TEXT = 'reviewed, nothing to flag, awaiting your approval'
 // Every check for a watch job looks for this in the job's prompt (skills/review-watch/SKILL.md).
@@ -55,8 +57,7 @@ const REALM = /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?\/[A-Za-z0-9][A-Za-z0-9-]{0,38}$
 const COMMAND = /^[a-z0-9]+(-[a-z0-9]+)*(:[a-z0-9]+(-[a-z0-9]+)*)?$/
 const DISABLED: Readonly<Record<string, WatchPlanReason>> = { [BAD_REALM]: 'realm invalid', [UNREADABLE]: 'state file unreadable' }
 
-const record = (value: unknown): Record<string, unknown> | null =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+const recordOrNull = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null)
 
 // Mention text is someone else's words: no control or direction-override character reaches the
 // terminal.
@@ -80,7 +81,7 @@ const epoch = (value: unknown): number | undefined => {
 }
 
 const itemOf = (value: unknown, textKey: 'excerpt' | 'title' | 'summary'): DeckWatchItem | null => {
-  const entry = record(value)
+  const entry = recordOrNull(value)
   const key = line(entry?.key, URL_CAP)
   const at = epoch(entry?.at)
 
@@ -106,7 +107,7 @@ const isPostKind = (value: unknown): value is DeckWatchPost['kind'] => value ===
 
 const postOf = (value: unknown): DeckWatchPost | null => {
   const item = itemOf(value, 'summary')
-  const kind = record(value)?.kind
+  const kind = recordOrNull(value)?.kind
 
   return item === null || !isPostKind(kind) ? null : { ...item, kind }
 }
@@ -135,7 +136,7 @@ export const parseWatchState = (text: string | null, now: number): DeckReviewWat
     return unreadable(now)
   }
 
-  const state = record(parsed)
+  const state = recordOrNull(parsed)
 
   if (state === null || state.version !== 1) {
     return unreadable(now)
@@ -229,7 +230,7 @@ export const planWatch = (input: WatchPlanInput): WatchPlan => {
 
 const canonical = (watch: DeckReviewWatch): string =>
   JSON.stringify({ ...watch, readAt: 0 }, (_key, value: unknown) => {
-    const entry = record(value)
+    const entry = recordOrNull(value)
 
     return entry === null ? value : Object.fromEntries(Object.entries(entry).sort(([left], [right]) => left.localeCompare(right)))
   })

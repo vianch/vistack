@@ -5,33 +5,13 @@ from __future__ import annotations
 import json
 import unittest
 
+from laya.answers import model_draft
 from laya.engine import DecisionEngine
 from laya.policy import evaluate
 from laya.questions import candidate_playbooks, questions_for
-from laya.schema import OUTPUT_MAX_CHARS, OUTPUT_MAX_LINES, DecisionContext, Evidence
-
-
-class Recorder:
-    def __init__(self, answers, max_state_chars=None):
-        self.answers = answers
-        self.calls = 0
-        self.states = []
-        self.questions = None
-        if max_state_chars:
-            self.max_state_chars = max_state_chars
-
-    def predict(self, state, questions):
-        self.calls += 1
-        self.states.append(state)
-        self.questions = questions
-        return {"answers": self.answers}
-
-
-def engine(*tiers, min_confidence=0.65):
-    found = DecisionEngine(backend="ollama", ollama_model="clef-flash", min_confidence=min_confidence)
-    found._backend, found._fallbacks = tiers[0], [(f"tier-{index}", tier) for index, tier in enumerate(tiers[1:], 1)]
-    found._fallback_name, found._fallback_backend = (found._fallbacks[0] if found._fallbacks else (None, None))
-    return found
+from laya.redaction import OUTPUT_MAX_CHARS, OUTPUT_MAX_LINES
+from laya.schema import DecisionContext, Evidence
+from laya.tests.support import Answering, engine_with
 
 
 def noul(value):
@@ -85,8 +65,8 @@ class TrimTests(unittest.TestCase):
             for index in range(4)
         ]
         context = verification(*entries, criteria=[f"criterion {index}" for index in range(4)])
-        backend = Recorder({}, max_state_chars=3000)
-        engine(backend).decide(context)
+        backend = Answering({}, max_state_chars=3000)
+        engine_with(backend).decide(context)
         state = backend.states[0]
         self.assertLessEqual(len(json.dumps(state, sort_keys=True, ensure_ascii=False)), 3000)
         self.assertEqual([item["output"].rsplit("\n", 1)[-1] for item in state["evidence"]], [f"END-{index}" for index in range(4)])
@@ -115,8 +95,8 @@ class VerificationPolicyTests(unittest.TestCase):
 
     def test_an_output_that_covers_no_criterion_is_not_asked_and_never_accepted(self):
         failing = {"kind": "command", "ref": "pytest -q tests/test_tax_rounding.py", "output": "E   AssertionError: assert 0.1 == 0.10\n1 failed in 0.2s"}
-        backend = Recorder({"holds_1": noul(0.95), "unjudgeable": noul(0.05)})
-        result = engine(backend).decide(verification({**TAX, "criterion": None}, failing, criteria=["the cart total includes tax"]))
+        backend = Answering({"holds_1": noul(0.95), "unjudgeable": noul(0.05)})
+        result = engine_with(backend).decide(verification({**TAX, "criterion": None}, failing, criteria=["the cart total includes tax"]))
         self.assertEqual((result.fork, result.action, backend.calls), ("split", "request-evidence", 0))
         self.assertIn("covers no acceptance criterion", result.fallback_reason)
 
@@ -125,15 +105,15 @@ class VerificationPolicyTests(unittest.TestCase):
         self.assertEqual((result.fork, result.action, result.outputs["uncovered_criteria"]), ("sharp", "request-evidence", [1]))
 
     def test_code_resolves_each_entry_to_its_criterion_text(self):
-        backend = Recorder({})
-        engine(backend).decide(verification(TAX, {**EMPTY, "criterion": None}))
+        backend = Answering({})
+        engine_with(backend).decide(verification(TAX, {**EMPTY, "criterion": None}))
         self.assertEqual([item["criterion"] for item in backend.states[0]["evidence"]], ["the cart total includes tax", "an empty cart shows a message"])
 
 
 class VerificationCombinationTests(unittest.TestCase):
     def decide(self, tax, empty, unjudgeable, *entries, min_confidence=0.65):
-        backend = Recorder({"holds_1": noul(tax), "holds_2": noul(empty), "unjudgeable": noul(unjudgeable)})
-        return engine(backend, min_confidence=min_confidence).decide(verification(*(entries or (TAX, EMPTY)))), backend
+        backend = Answering({"holds_1": noul(tax), "holds_2": noul(empty), "unjudgeable": noul(unjudgeable)})
+        return engine_with(backend, min_confidence=min_confidence).decide(verification(*(entries or (TAX, EMPTY)))), backend
 
     def test_every_criterion_shown_accepts_in_one_call(self):
         result, backend = self.decide(0.95, 0.9, 0.05)
@@ -162,8 +142,9 @@ class VerificationCombinationTests(unittest.TestCase):
         context = DecisionContext.from_dict(verification(TAX, EMPTY))
         for tax, unjudgeable, action in ((0.4, 0.05, None), (0.39, 0.05, "request-evidence"), (0.6, 0.05, "accept"), (0.59, 0.05, None), (0.95, 0.6, "escalate"), (0.95, 0.59, None)):
             answers = {"holds_1": noul(tax), "holds_2": noul(0.95), "unjudgeable": noul(unjudgeable)}
-            draft, _ = DecisionEngine(backend="deterministic")._model_draft(context, {"answers": answers}, evaluate(context), "fake")
+            draft, _ = model_draft(context, {"answers": answers}, evaluate(context), "fake")
             self.assertEqual(draft.action if draft else None, action, (tax, unjudgeable))
+            self.assertEqual(draft.outputs["model_result"] if draft else None, action, (tax, unjudgeable))
 
     def test_a_failed_status_is_never_accepted(self):
         result, _ = self.decide(0.99, 0.99, 0.01, {**TAX, "status": "fail"}, EMPTY, min_confidence=0.99)
@@ -173,8 +154,8 @@ class VerificationCombinationTests(unittest.TestCase):
 
 class FileRankingTests(unittest.TestCase):
     def test_one_score_per_candidate_in_one_call(self):
-        backend = Recorder({f"file_{index}": score(0.9, 0.08, 0.02) for index in range(1, 5)})
-        engine(backend).decide(files())
+        backend = Answering({f"file_{index}": score(0.9, 0.08, 0.02) for index in range(1, 5)})
+        engine_with(backend).decide(files())
         self.assertEqual(backend.calls, 1)
         self.assertEqual(set(backend.questions), {f"file_{index}" for index in range(1, 5)})
         self.assertEqual({question["type"] for question in backend.questions.values()}, {"score"})
@@ -182,23 +163,23 @@ class FileRankingTests(unittest.TestCase):
 
     def test_code_ranks_by_score_and_acts_on_the_top_file(self):
         answers = {"file_1": score(0.04, 0.06, 0.9), "file_2": score(0.1, 0.85, 0.05), "file_3": score(0.9, 0.08, 0.02), "file_4": score(0.95, 0.04, 0.01)}
-        result = engine(Recorder(answers)).decide(files())
+        result = engine_with(Answering(answers)).decide(files())
         self.assertEqual((result.fork, result.action), ("sharp", "src/cart/total.ts"))
         self.assertEqual([item["path"] for item in result.outputs["ranking"]], ["src/cart/total.ts", "src/cart/types.ts", "src/cart/CartPanel.tsx", "docs/cart.md"])
         self.assertEqual(result.outputs["ranking"][0]["score"], 1.86)
 
     def test_a_tie_at_the_top_level_leaves_the_fork_split(self):
         answers = {"file_1": score(0.04, 0.06, 0.9), "file_2": score(0.1, 0.1, 0.8), "file_3": score(0.9, 0.08, 0.02), "file_4": score(0.95, 0.04, 0.01)}
-        found = engine(Recorder(answers))
+        found = engine_with(Answering(answers))
         result = found.decide(files())
         self.assertEqual(result.fork, "split")
         self.assertIn("src/cart/types.ts", result.fallback_reason)
         context = DecisionContext.from_dict(files())
-        self.assertEqual(found._opinion(context, evaluate(context), found.ladder())["action"], "src/cart/total.ts")
+        self.assertEqual(found._climb(context, evaluate(context), found.ladder()).opinion()["action"], "src/cart/total.ts")
 
     def test_an_all_low_ranking_declines_like_the_none_exit(self):
-        first, second = Recorder({f"file_{index}": score(0.9, 0.08, 0.02) for index in range(1, 5)}), Recorder({f"file_{index}": score(0.0, 0.0, 1.0) for index in range(1, 5)})
-        result = engine(first, second).decide(files())
+        first, second = Answering({f"file_{index}": score(0.9, 0.08, 0.02) for index in range(1, 5)}), Answering({f"file_{index}": score(0.0, 0.0, 1.0) for index in range(1, 5)})
+        result = engine_with(first, second).decide(files())
         self.assertEqual((result.fork, result.outputs["declined"]["answer"], result.outputs["declined"]["question"]), ("split", "none", "file"))
         self.assertEqual(second.calls, 0)
 

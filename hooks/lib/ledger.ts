@@ -1,6 +1,7 @@
 // Pure record keeping for the deck: every function takes the list it changes and returns
 // the next one, so the hooks stay thin and these stay testable.
 import { costOf } from './pricing'
+import { field } from './read'
 
 import type { DeckAgent, DeckEdit, DeckStep, DeckTool, DeckTurn } from '../../types'
 
@@ -8,6 +9,10 @@ export const STEP_CAP = 400
 export const TOOL_CAP = 300
 export const EDIT_CAP = 200
 export const TURN_CAP = 60
+export const TURN_TEXT_CAP = 4_000
+const DETAIL_CAP = 400
+// codeWrites matches these tools' details against path patterns, so a path is kept whole.
+const PATH_TOOLS: ReadonlySet<string> = new Set(['Read', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
 
 export const stepKey = (turnId: string, index: number, agentId: string | undefined): string =>
   `${agentId ?? 'main'}:${turnId}:${index}`
@@ -51,16 +56,16 @@ export const makeStep = (input: {
   }
 }
 
-export const startTool = (list: readonly DeckTool[], run: DeckTool): DeckTool[] =>
-  [...list.filter(one => one.id !== run.id), run].slice(-TOOL_CAP)
+export const startTool = (list: readonly DeckTool[], run: DeckTool): DeckTool[] => {
+  const kept = PATH_TOOLS.has(run.tool) ? run : { ...run, detail: run.detail.slice(0, DETAIL_CAP) }
+
+  return [...list.filter(one => one.id !== run.id), kept].slice(-TOOL_CAP)
+}
 
 export const finishTool = (list: readonly DeckTool[], id: string, endedAt: number, isError: boolean): DeckTool[] =>
   list.map(one =>
     one.id === id ? { ...one, ms: Math.max(0, endedAt - one.startedAt), status: isError ? 'error' : 'ok' } : one,
   )
-
-export const field = (input: unknown, name: string): unknown =>
-  typeof input === 'object' && input !== null ? (input as Record<string, unknown>)[name] : undefined
 
 const text = (input: unknown, name: string): string => {
   const value = field(input, name)
@@ -181,7 +186,7 @@ export const mergeEdit = (list: readonly DeckEdit[], delta: EditDelta, at: numbe
 }
 
 export const recordTurn = (list: readonly DeckTurn[], turn: DeckTurn): DeckTurn[] =>
-  [...list.filter(one => one.turnId !== turn.turnId), turn].slice(-TURN_CAP)
+  [...list.filter(one => one.turnId !== turn.turnId), { ...turn, text: turn.text.slice(0, TURN_TEXT_CAP) }].slice(-TURN_CAP)
 
 export const patchTurn = (list: readonly DeckTurn[], turnId: string, patch: Partial<DeckTurn>): DeckTurn[] =>
   list.map(one => (one.turnId === turnId ? { ...one, ...patch } : one))

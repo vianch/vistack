@@ -12,6 +12,7 @@ python3 -m unittest discover -t .
 node --test skills/*/scripts/*.test.mjs scripts/*.test.mjs
 bash -n skills/handoff/scripts/handoff.sh
 sh -n scripts/run-routine.sh
+sh -n scripts/run-healthcheck.sh
 bash -n scripts/sync-installed.sh
 
 # The deck mod: the engine's own manifest and source check, then its tests. CI has no claude CLI.

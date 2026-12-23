@@ -36,6 +36,8 @@ const ROW_CAP = 30
 
 const OUTPUT_ROWS = 8
 
+const MEBIBYTE = 1024 * 1024
+
 const ASCII_MARKS: Marks = { bad: 'x', good: 'v', skip: '-', step: '>', to: '->' }
 
 const MARKS: Marks = { bad: '✗', good: '✓', skip: '·', step: '▸', to: '→' }
@@ -265,6 +267,8 @@ export const decisionsTab = (kit: Kit, data: DecisionsData, actions: DecisionsAc
         ['now: this session', 'all: the whole history', 'margin: mean', 'fall: share the policy fallback answered', 'coord: the coordinator', 'see skills/laya-decision/SKILL.md'],
         ' · ',
       )}
+      {data.tally?.tooLargeBytes !== undefined &&
+        lines('history-size', 'history too large: ', [`${(data.tally.tooLargeBytes / MEBIBYTE).toFixed(1)} MiB`, 'the deck reads up to 4 MiB', "the main session's forks are not shown"], ', ', theme.warn)}
       {Section(kit, 'Fork layer', columns, right)}
       {layer === null && Empty(kit, 'Status is read at session start; Refresh reads it now.')}
       {isOff && line('off', `${glyph(kit, 'warn')}model suggestions are off (jevMode)`, theme.warn)}

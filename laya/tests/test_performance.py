@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from laya.engine import DecisionEngine
-from laya.feedback import fork_summary
+from laya.feedback import feedback, fork_summary
 from laya.history import HistoryStore
 from laya.errors import LayaUnavailable
 
@@ -25,7 +25,7 @@ class HistoryIndexTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.jsonl"
             store = HistoryStore(path)
-            self.assertEqual(store.summary()["records"], 0)
+            self.assertEqual(list(store.iter_records()), [])
             path.write_bytes(b'{"kind":"decision","decision_id":"d","decision":{"action":"old"}}\n'
                              b'invalid\nnull\n{"other":true}\n'
                              b'{"kind":"decision","decision_id":"d","decision":{"action":"new","fork":"sharp"}}\n')
@@ -33,12 +33,13 @@ class HistoryIndexTests(unittest.TestCase):
                 self.assertTrue(store.record_override("d", "stop", "reason"))
                 self.assertTrue(store.record_outcome("d", "complete"))
                 self.assertEqual(fork_summary(path)["sharp"], 1)
-                stats = store.summary()
-                self.assertEqual(stats["records"], 5)
-                self.assertEqual(stats["decisions"], 2)
-                self.assertEqual(stats["override_pairs"], {"new->stop": 1})
-                self.assertEqual(stats["outcome_counts"], {"complete": 1})
-                self.assertEqual(len(store.records()), 5)
+                rows = list(store.iter_records())
+                self.assertEqual(len(rows), 5)
+                self.assertEqual([row.get("kind") for row in rows].count("decision"), 2)
+                self.assertEqual(rows[3]["recommended_action"], "new")
+                summary = feedback(path)["summary"]
+                self.assertEqual(summary["override_pairs"], {"new->stop": 1})
+                self.assertEqual(summary["outcomes"], {"complete": 1})
 
     def test_generated_decision_skips_index_but_retry_still_deduplicates(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -50,7 +51,7 @@ class HistoryIndexTests(unittest.TestCase):
                 generated = fresh.decide(SPLIT_FORK)
             fresh.decide(SPLIT_FORK, request_id="stable")
             fresh.decide(SPLIT_FORK, request_id=generated.decision_id)
-            self.assertEqual([row["decision_id"] for row in fresh.history.records()], ["stable", generated.decision_id])
+            self.assertEqual([row["decision_id"] for row in fresh.history.iter_records()], ["stable", generated.decision_id])
 
     def test_second_store_sees_ids_written_by_another_writer(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -80,7 +81,7 @@ class HistoryIndexTests(unittest.TestCase):
             lines = path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 3)
             self.assertEqual(json.loads(lines[2])["decision_id"], "dec_c")
-            self.assertEqual([item.get("event_id") for item in store.records()], ["a", "outcome:dec_c:completed:"])
+            self.assertEqual([item.get("event_id") for item in store.iter_records()], ["a", "outcome:dec_c:completed:"])
 
     def test_append_cost_does_not_grow_with_history(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -147,11 +148,11 @@ class BackendLifecycleTests(unittest.TestCase):
         self.assertTrue(engine.decide(SPLIT_FORK).fallback_used)
         self.assertEqual(engine.decide(SPLIT_FORK).backend, "ollama:clef-flash")
 
-    def test_deterministic_cli_does_not_import_network_adapters(self):
+    def test_deterministic_cli_imports_neither_the_climb_nor_a_network_adapter(self):
         root = Path(__file__).resolve().parents[2]
         code = (
             "import sys; import laya.cli; "
-            "print(','.join(m for m in ('laya.system_one', 'urllib.request') if m in sys.modules))"
+            "print(','.join(m for m in ('laya.climb', 'laya.system_one', 'urllib.request') if m in sys.modules))"
         )
         output = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, check=True)
         self.assertEqual(output.stdout.strip(), "")

@@ -1,6 +1,6 @@
 // lazygit needs a terminal of its own: a mod cannot hand the session's terminal to a child.
 // So the deck opens it beside the session (a tmux split, or a new terminal window) and
-// closes it the same way. Pure argv builders; register.tsx runs them.
+// closes it the same way. Pure argv builders; the lazygit calls in hooks/engine run them.
 export type Launcher = 'auto' | 'tmux' | 'ghostty' | 'terminal' | 'iterm'
 
 export type LaunchPlan = { how: Exclude<Launcher, 'auto'>; open: string[]; close: (handle: string) => string[] }

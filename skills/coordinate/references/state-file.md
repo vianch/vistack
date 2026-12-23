@@ -22,7 +22,7 @@ updates it on every transition.
   "coordinator_session_id": "session_011xyz",
   "monitor": {
     "interval": "self-paced",
-    "mechanism": "/loop /vistack babysit <slug>",
+    "mechanism": "/loop /vistack:vistack babysit <slug>",
     "owner": "session_011xyz",
     "status": "active",
     "last_pass_at": null,

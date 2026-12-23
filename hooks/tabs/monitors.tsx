@@ -1,6 +1,8 @@
 import { AWAKE_LIMITS, KEEP_AWAKE_LABEL, KEEP_AWAKE_MODES, awakeText, readKeepAwake } from '../lib/awake'
 import { ago, duration, fit } from '../lib/format'
-import { NO_END_REPORT, isLongRunning, isOpen, sortMonitors, stopAllCalls, stopCall } from '../lib/monitors'
+import { NO_END_REPORT } from '../lib/monitor-ends'
+import { isOpen } from '../lib/monitor-row'
+import { isLongRunning, sortMonitors, stopAllCalls, stopCall } from '../lib/monitors'
 import { LOOP_INTERVALS, loopArgs, relaunchPlan } from '../lib/relaunch'
 import { cells } from '../lib/theme'
 import { Chip, Empty, Fold, Section, pulse } from './parts'
@@ -60,7 +62,6 @@ const GLYPHS: Readonly<Record<DeckIcons, Readonly<Record<Glyph, string>>>> = {
     cron: 'C',
     long: '~',
     monitor: 'M',
-    other: '?',
     'run-monitor': 'R',
     shell: '$',
     wakeup: '@',
@@ -74,7 +75,6 @@ const GLYPHS: Readonly<Record<DeckIcons, Readonly<Record<Glyph, string>>>> = {
     cron: '📅',
     long: '🐢',
     monitor: '👁️',
-    other: '⚙️',
     'run-monitor': '🛰️',
     shell: '🐚',
     wakeup: '⏰',
@@ -88,7 +88,6 @@ const GLYPHS: Readonly<Record<DeckIcons, Readonly<Record<Glyph, string>>>> = {
     cron: '↻',
     long: '⧗',
     monitor: '◉',
-    other: '·',
     'run-monitor': '⌖',
     shell: '$',
     wakeup: '◷',

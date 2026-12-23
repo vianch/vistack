@@ -3,6 +3,7 @@
 // Each reader returns ConsultFound; mergeConsults joins them by id.
 import { ADVISOR_TOOL } from './org'
 import { costOf } from './pricing'
+import { isRecord } from './read'
 
 import type { ConsultFound } from './org'
 import type { DeckConsult, DeckStep } from '../../types'
@@ -12,8 +13,6 @@ type Fields = Record<string, unknown>
 type ServerToolUse = { id: string; name: string; startedAt: number; endedAt?: number }
 
 type Row = { messageId: string; at: number | undefined; blocks: Fields[]; iterations: Fields[] | null }
-
-const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const stringOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
@@ -35,7 +34,7 @@ export const adviceHead = (text: string): string =>
     .find(line => line !== '') ?? ''
 
 const resultOf = (content: unknown): Partial<ConsultFound> => {
-  if (!isFields(content)) {
+  if (!isRecord(content)) {
     return {}
   }
 
@@ -74,7 +73,7 @@ export const consultsFromApi = (messages: readonly { role: string; content: read
     if (message.role !== 'assistant') {
       continue
     }
-    for (const block of message.content.filter(isFields)) {
+    for (const block of message.content.filter(isRecord)) {
       const id = callId(block) ?? resultId(block)
 
       if (id === null) {
@@ -95,15 +94,15 @@ const rowOf = (line: string): Row | null => {
   } catch {
     return null
   }
-  const fields: Fields = isFields(parsed) ? parsed : {}
+  const fields: Fields = isRecord(parsed) ? parsed : {}
   const message = fields.message
 
-  if (!isFields(message) || message.role !== 'assistant') {
+  if (!isRecord(message) || message.role !== 'assistant') {
     return null
   }
 
   const content = message.content
-  const usage = isFields(message.usage) ? message.usage : {}
+  const usage = isRecord(message.usage) ? message.usage : {}
   const iterations = usage.iterations
   const at = Date.parse(stringOf(fields.timestamp) ?? '')
 
@@ -113,8 +112,8 @@ const rowOf = (line: string): Row | null => {
 
   return {
     at: Number.isNaN(at) ? undefined : at,
-    blocks: content.filter(isFields),
-    iterations: Array.isArray(iterations) ? iterations.filter(isFields) : null,
+    blocks: content.filter(isRecord),
+    iterations: Array.isArray(iterations) ? iterations.filter(isRecord) : null,
     messageId: stringOf(message.id) ?? '',
   }
 }

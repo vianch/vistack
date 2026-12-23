@@ -6,6 +6,8 @@ effort: high
 tools: Read, Glob, Grep, Bash, WebFetch, Skill
 ---
 
+Contract paths such as `skills/` and `docs/` resolve from `${CLAUDE_PLUGIN_ROOT}`.
+
 You turn a request into a ticket someone else can work without asking you anything.
 
 Read `skills/vistack/principles/index.md` first.
@@ -21,15 +23,6 @@ the readiness gate. Invoke them; do not write a second version of any of them.
 - The raw request, in the user's words.
 - The repository, and whatever the request references — a Slack thread, a screenshot, a
   Figma link, an existing issue.
-
-## Optional decision hook
-
-At the intake/readiness boundary, call the local `intake-analysis` or `grooming` decision
-type by default with the verified request and repository evidence. Treat the result as a
-recommendation. The readiness gate and FENCE 2 remain authoritative. Record the decision id
-and fallback status with the ticket notes when the consuming project has enabled decision
-history. If the hook is disabled or unavailable, continue with the deterministic grooming
-rules and record that fallback when history is enabled.
 
 ## What you do
 

@@ -143,6 +143,30 @@ describe('jev', () => {
     expect(ladderOf([], 'ollama:clef-flash', undefined, '').map(step => step.tier)).toEqual(['deterministic', 'ollama:clef-flash'])
   })
 
+  test('names what each tier did, in the wording since 0.41.0 and in older history rows', async () => {
+    const step = (reason: string) => ladderOf(['deterministic', 'jev'], 'deterministic-fallback', reason, '')[1]
+    const exit = "answered 'not-a-slice' to tier at 0.98, so the main session decides"
+    const gate = 'an irreversible option stays with the main session'
+
+    for (const reason of [`jev ${exit}`, `jev unavailable or rejected: ${exit}`]) {
+      expect(step(reason)).toEqual({ note: "'not-a-slice' to tier at 0.98, so the main session decides", outcome: 'answered', tier: 'jev' })
+    }
+    for (const reason of ['jev answered below its limit: confidence 0.420 is below 0.650', 'jev unavailable or rejected: confidence 0.420 is below 0.650']) {
+      expect(step(reason)).toEqual({ note: 'confidence 0.420 is below 0.650', outcome: 'rejected', tier: 'jev' })
+    }
+    expect(step(`jev answered but was not used: ${gate}`)).toEqual({ note: gate, outcome: 'rejected', tier: 'jev' })
+    expect(step('jev unavailable: jev returned HTTP 503')).toEqual({ note: 'jev returned HTTP 503', outcome: 'unavailable', tier: 'jev' })
+    expect(ladderOf(['deterministic'], 'deterministic', 'jev unavailable: not approved for this project; run `decisions on --jev`', '')).toEqual([
+      { outcome: 'answered', tier: 'deterministic' },
+      { note: 'not approved for this project; run `decisions on --jev`', outcome: 'unavailable', tier: 'jev' },
+    ])
+    expect(
+      ladderOf(DEFAULT_LADDER, 'deterministic-fallback', `jev answered below its limit: confidence 0.3 is below 0.65; agrees: complex; cloudflare:clef-flash ${exit}`, '').map(
+        ({ outcome, tier }) => `${tier} ${outcome}`,
+      ),
+    ).toEqual(['deterministic answered', 'jev rejected', 'cloudflare:clef-flash answered', 'ollama:clef-flash skipped'])
+  })
+
   test('builds the argv, names the history, and reads a failed run', async () => {
     expect(decisionArgs('/p/s.py', ['--no-history'])).toEqual(['python3', '/p/s.py', 'decision', 'tier-selection', '--backend', 'auto', '--no-history'])
     expect(decisionArgs('/p/s.py', [], 'playbook-selection')).toEqual(['python3', '/p/s.py', 'decision', 'playbook-selection', '--backend', 'auto'])

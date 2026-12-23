@@ -1,8 +1,8 @@
 ## What this repository is
 
-viStack is a **Claude Code and Codex plugin**, not an application: Markdown skills, agents,
-playbooks, and docs, plus host manifests and small dependency-free validation scripts. Editing
-a contract changes agent behavior directly.
+viStack is a **plugin for Claude Code, Codex, Grok Build, and OpenCode**, not an application:
+Markdown skills, agents, playbooks, and docs, plus host manifests and dependency-free scripts.
+Editing a contract changes agent behavior directly.
 
 This checkout is the source (upstream `github.com/vianch/viStack`). Claude Code loads the
 installed copy at `~/.claude/plugins/marketplaces/vistack`; `scripts/verify.sh` fails while they
@@ -11,7 +11,7 @@ differ and prints the sync command.
 ## Commands
 
 ```
-/plugin install vistack          # install / pick up a new version
+/plugin install vistack@vistack  # install
 /plugin                          # confirm viStack is listed as enabled
 claude plugin details vistack    # component inventory; count skills/agents to verify loading
 /vistack:vistack <request>       # canonical plugin entry point
@@ -33,6 +33,8 @@ $vistack:run|orchestrator|coordinator <request> # equivalent aliases
 | `.claude-plugin/plugin.json` | plugin manifest + semver |
 | `.claude-plugin/marketplace.json` | marketplace entry |
 | `.codex-plugin/plugin.json` | Codex plugin manifest |
+| `.grok-plugin/plugin.json` | Grok Build plugin manifest |
+| `integrations/opencode/` | the OpenCode bridge and its setup |
 | `.agents/plugins/marketplace.json` | Codex marketplace entry |
 | `commands/vistack.md` | the canonical `/vistack:vistack` command, delegating to the router |
 | `commands/{run,orchestrator,coordinator}.md` | Claude alias commands for the router |
@@ -42,22 +44,27 @@ $vistack:run|orchestrator|coordinator <request> # equivalent aliases
 | `skills/vistack/playbooks/*.md` | data read by the router, **not** skills |
 | `skills/vistack/principles/index.md` | data read first on every run |
 | `agents/<name>.md` | a subagent |
-| `docs/guide/*.md` | reference prose linked from skills |
+| `docs/guide/*.md` | reference prose linked from the README and skills |
 | `skills/<name>/references/*.md` | data read by that skill, **not** skills |
 | `skills/<name>/assets/*` | templates a skill copies, **not** skills |
 | `skills/<name>/scripts/*` | scripts bundled with a skill; their paths resolve from the plugin root |
 | `laya/`, `prwatch/` | Python packages behind `scripts/vistack-decision.py` and `scripts/watch-pr.py` |
 | `hooks/hooks.json` | the deck mod; names `hooks/register.tsx`, its hooks module |
-| `hooks/register.tsx`, `hooks/lib/`, `hooks/tabs/` | the deck's wiring, pure logic, and tab views; `docs/guide/deck.md` |
+| `hooks/register.tsx`, `hooks/engine/`, `hooks/lib/`, `hooks/tabs/` | the deck's wiring (`register.tsx`, `engine/`), pure logic, and tab views; `docs/guide/deck.md`, `docs/guide/deck-decisions.md` |
 | `types/index.d.ts` | the deck's session-state contract, named by `"types"` in `.claude-plugin/plugin.json` |
 | `tests/*.test.ts(x)` | the deck's tests, run by `claude plugin test .` |
+| `scripts/` | the checker, verify and sync, runners, and CLI entry points |
+| `examples/laya/` | a sample decision context and the labelled scenarios |
+| `visualizer/index.html` | the workflow observer's page, served by `scripts/visualizer-server.mjs` |
 
 Codex discovers the same skills and ignores the Claude-only `commands/` and `agents/`.
 
 The deck mod is Claude Code only and must pass `claude plugin validate .`, which enforces:
-`$` is passed only to functions declared at the top level of `hooks/register.tsx`, and every
-atom is declared in the file that uses it. `$.state` keys name the plugin (`vistack`); a
-rename changes them in `hooks/register.tsx` and `types/index.d.ts`.
+`$` may be passed to functions declared at the top level of `hooks/register.tsx` or to an
+imported function declaration, never an imported arrow function; every atom is declared in
+each file that uses it, from one shared default. `$.state` keys name the plugin (`vistack`); a
+rename changes them in `types/index.d.ts`, in `hooks/register.tsx`, and in each `hooks/engine/`
+file that declares atoms.
 
 A skill or agent that fails frontmatter or path rules loads as *nothing*, silently. Two hard
 constraints:
@@ -75,7 +82,7 @@ constraints:
 3. **Coordinator.** `skills/coordinate/SKILL.md` owns dispatch, state, and ledger.
 4. **Agents** carry their default model and effort in frontmatter; `model-selection` moves one
    dispatch along a fixed ladder from it (`skills/coordinate/SKILL.md`, Dispatch rules); a new
-   default changes the agent file (router, Agent tree).
+   default changes the agent file (`skills/vistack/references/agent-tree.md`).
 5. **Advisor.** Three checkpoints, `skills/advisor/SKILL.md`.
 6. **Laya.** Forks that need no thinker, `skills/laya-decision/SKILL.md`.
 
@@ -102,7 +109,7 @@ A change to an invariant is made in its home, then the pointers are checked.
 | Main session runs no owning role's work | `skills/coordinate/SKILL.md`, Dispatch rules |
 | 500 changed lines per PR | `skills/one-concern-per-pr/SKILL.md` |
 | One worktree per slice; QA lanes own none | `skills/coordinate/SKILL.md`, QA lanes; `skills/slice-plan/SKILL.md` |
-| Host state roots, Codex lanes | router, Host adapter |
+| Host state roots, Codex lanes | `skills/vistack/references/host-adapters.md` |
 | Run report, long or unattended runs | router, Final report |
 | Repo-agnostic; per-repo inputs: base branch, reviewer team, verification target | this file |
 | Reuse `work-ticket`, `create-pr`, `stacking-prs`, `requesting-reviewers`, `address-ai-reviews`, `qa-verification`, `cleanup-worktrees`; comment pruning is viStack's own (`skills/pruning-comments/SKILL.md`) | this file (the names); router, Reuse existing skills (the rule) |
@@ -125,7 +132,7 @@ Semver lives in `.claude-plugin/plugin.json`; `.codex-plugin/plugin.json` and
 
 Paths inside skills, agents, and docs are relative to the plugin root (`skills/…`), because
 the plugin installs at a different absolute path on every machine. Runtime commands resolve
-from `${CLAUDE_PLUGIN_ROOT}` on Claude Code (router, Host adapter).
+from `${CLAUDE_PLUGIN_ROOT}` on Claude Code (`skills/vistack/references/host-adapters.md`).
 
 Editing a contract: read `docs/guide/writing-contracts.md` first.
 
@@ -145,7 +152,7 @@ a row per class it enforces; a row whose mistake can no longer happen is dropped
 | The main session runs no work an owning role owns: code to the tier owner, QA to a background `qa-verifier` lane | `scripts/check-playbooks.mjs` fails a contract line that hands the main session code or QA work (`mainSessionWork`); the deck flags each main-loop Edit, Write, or NotebookEdit outside `.claude/` and `.codex/` (`codeWrites` in `hooks/lib/org.ts`, shown on the Board tab), flag only and fail-open | the 0.24.0 tree: `skills/advisor/SKILL.md:8`, `agents/advisor.md:9`, `CLAUDE.md:101`, `README.md:624`, `skills/vistack/playbooks/html-report.md:21`, `docs/guide/codex.md:73`; run ledgers `.claude/state/qa-video.tsv:5,8,11` and `.claude/state/cloudflare-clef-tier.tsv:7,8` |
 | One version bump per change, in its own commit | nothing for the bump itself: a forgotten bump shows only in git history. `scripts/check-playbooks.mjs` fails when the three manifests or the README version line disagree | a README version line left at 0.22.0 against 0.23.0 manifests |
 | A deck hook registers only events that run for a user-tier plugin: no `on('classic.*')`, `skill.prompt`, `prompt.section`, `prompt.context`, `prompt.compose`, `attribution.text`, or `settings.read`, which the built-in `cc-plugin-sec-default` routes past it | `scripts/check-playbooks.mjs` fails such an `on(` in `hooks/**`, naming the file and line; `claude plugin validate .` cannot see it | the 0.32.0 tree: `hooks/register.tsx:2613,2642,2649,2655,2664`, each reported skipped every session |
-| A staged file an agent wrote stays at or under 5,000 tokens (bytes / 4) | the `token-guard` pre-commit hook on staged files, installed per consuming repository with `skills/token-guard/scripts/token-guard.mjs install`; reviewers run its `check --files` (`skills/interrogate/references/code-quality-review.md`). Not installed in this checkout, where git is off-limits | `hooks/register.tsx` at 87,610 bytes (21,903 tokens), `tests/pane.test.tsx` at 53,523 bytes, and `hooks/lib/monitors.ts` at 32,299 bytes, each grown past the limit in small edits; `check --files hooks/register.tsx` exits 2 |
+| A staged file an agent wrote stays at or under 5,000 tokens (bytes / 4) | the `token-guard` pre-commit hook on staged files, installed per consuming repository with `skills/token-guard/scripts/token-guard.mjs install`; reviewers run its `check --files` (`skills/interrogate/references/code-quality-review.md`). Not installed in this checkout, where git is off-limits | `hooks/register.tsx`, `tests/pane.test.tsx`, and `hooks/lib/monitors.ts`, each grown past the limit in small edits |
 | Work that exists only in the installed copy is never erased by a sync | `scripts/sync-installed.sh` backs the installed copy up, refuses a newer installed copy, and refuses installed-only deletes without `--allow-delete`; `scripts/verify.sh` calls it | the 2026-11-20 state: installed 0.35.0 against checkout 0.34.1, where the old `scripts/verify.sh` printed `rsync -a --delete` that would have erased `skills/review-pr/scripts/approve-review.mjs` (`.claude/state/improve-jev-loop/proof-A2.txt`) |
 | A fork-layer question follows the typed-question rules: an exit option, option text that stands alone, backticked state paths (`docs/guide/fork-questions.md`) | `laya/tests/test_question_rules.py` | the pre-run `laya/questions.py`: exit-option x14, option-meaning x4, state-pointer x25 (`.claude/state/improve-jev-loop/proof-C1.txt`) |
 | Keyword routing does not fire on unattended, quoted text, or a multi-ask request | `laya/tests/test_route_misfires.py` and the labelled scenarios | decisions dec_ef23825075634f56, dec_e5225e05d640459b, dec_bfa0c4d783a443e2 routed `autopilot-stack` sharp 0.9 (`.claude/state/improve-jev-loop/proof-C2.txt`) |

@@ -1,6 +1,7 @@
 {
-  "cloudflare": true,
+  "cloudflare": false,
   "enabled": true,
-  "ollama_model": "clef-flash",
+  "jev": true,
+  "ollama_model": "none",
   "schema_version": 1
 }

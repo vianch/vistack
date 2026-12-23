@@ -36,10 +36,11 @@ the code. If the intent is unclear in a way that changes what "correct" means, t
 
 ## Step 3. Dispatch
 
-Fill `skills/interrogate/references/reviewer-prompt.md` with the intent, the diff, the
-rubric from `skills/interrogate/references/rubric.md`, and the lens from
-`skills/interrogate/references/code-quality-review.md`. Every reviewer gets the identical
-text. No personas, no split lenses, no hints about the other reviewers.
+Fill `skills/interrogate/references/reviewer-prompt.md` with the intent, the diff, the rubric
+from `skills/interrogate/references/rubric.md`, and the lens from
+`skills/interrogate/references/code-quality-review.md`, with the absolute plugin root in place
+of `{PLUGIN_ROOT}`. Every reviewer gets the identical text. No personas, no split lenses, no
+hints about the other reviewers.
 
 ## Step 4. Synthesize
 

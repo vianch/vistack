@@ -12,9 +12,7 @@ from prwatch.policy import Check, Snapshot, Thread, classify, combine
 def snapshot(**overrides):
     value = {
         "number": 12,
-        "url": "https://example.test/pr/12",
         "state": "OPEN",
-        "is_draft": True,
         "mergeable": "MERGEABLE",
         "merge_state": "CLEAN",
         "review_decision": "REVIEW_REQUIRED",
@@ -50,7 +48,7 @@ class ClassifyTests(unittest.TestCase):
 
     def test_unresolved_thread_blocks_even_while_checks_run(self):
         result = classify(
-            snapshot(checks=(Check("unit", "pending"),), unresolved_threads=(Thread("a.ts", 3, "bot", "fix"),))
+            snapshot(checks=(Check("unit", "pending"),), unresolved_threads=(Thread("a.ts", 3, "bot"),))
         )
         self.assertEqual((result.kind, result.exit_code), ("blocked", 3))
         self.assertEqual(result.details, ("a.ts:3 bot",))
@@ -90,9 +88,7 @@ def fake_gh(responses):
 
 PR_VIEW = {
     "number": 12,
-    "url": "https://example.test/pr/12",
     "state": "OPEN",
-    "isDraft": True,
     "mergeable": "MERGEABLE",
     "mergeStateStatus": "CLEAN",
     "reviewDecision": "REVIEW_REQUIRED",
@@ -112,7 +108,7 @@ THREADS = {
                         {"isResolved": True, "comments": {"nodes": [{"path": "a.ts", "line": 1}]}},
                         {
                             "isResolved": False,
-                            "comments": {"nodes": [{"path": "b.ts", "line": 7, "author": {"login": "bot"}, "body": "x"}]},
+                            "comments": {"nodes": [{"path": "b.ts", "line": 7, "author": {"login": "bot"}}]},
                         },
                     ]
                 }
@@ -134,8 +130,17 @@ class GitHubReadTests(unittest.TestCase):
         result = read_snapshot(12, "org/repo", run=run)
         self.assertEqual(result.changed_lines, 100)
         self.assertTrue(result.reviewer_requested)
-        self.assertEqual(result.unresolved_threads, (Thread("b.ts", 7, "bot", "x"),))
+        self.assertEqual(result.unresolved_threads, (Thread("b.ts", 7, "bot"),))
         self.assertEqual([call[:2] for call in run.calls], [["pr", "view"], ["pr", "checks"], ["api", "graphql"]])
+
+    def test_read_snapshot_requests_no_field_it_never_reads(self):
+        run = fake_gh({"pr view": json.dumps(PR_VIEW), "pr checks": "[]", "api graphql": json.dumps(THREADS)})
+        read_snapshot(12, "org/repo", run=run)
+        view, _, threads = run.calls
+        requested = view[view.index("--json") + 1].split(",")
+        self.assertEqual({"url", "isDraft"} & set(requested), set())
+        query = next(arg for arg in threads if arg.startswith("query="))
+        self.assertNotRegex(query, r"\bbody\b")
 
     def test_empty_checks_output_means_no_checks(self):
         run = fake_gh({"pr view": json.dumps(PR_VIEW), "pr checks": "", "api graphql": json.dumps(THREADS)})

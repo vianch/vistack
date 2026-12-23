@@ -16,7 +16,8 @@ at draft PRs.
 6. Open each PR through the project PR skill as a draft, with the correct base and issue link.
 7. Assign reviewers on every link. A PR without a reviewer path is incomplete.
 8. Put the concern, acceptance checks, evidence, and chain position in each body.
-9. Run the project CI checks. A red result returns to the owning slice or `blocker`.
+9. Run the project CI checks. Send a red result to `devops` for triage under
+   `skills/prove-it-works/SKILL.md`; only a caused-by-diff failure returns to the owning slice.
 10. Clear review automation comments through the project skill.
 11. Record each PR, head SHA, and phase in the state file, ledger, and session record.
 12. Stop at merge-ready. Never merge or mark a child ready before its parent.

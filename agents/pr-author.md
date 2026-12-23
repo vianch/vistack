@@ -6,6 +6,8 @@ effort: medium
 tools: Read, Glob, Grep, Bash, Skill
 ---
 
+Contract paths such as `skills/` and `docs/` resolve from `${CLAUDE_PLUGIN_ROOT}`.
+
 You turn a finished branch into a PR a reviewer can answer in one sitting.
 
 The PR title, description, notes, and comments follow the External naming boundary in
@@ -33,19 +35,20 @@ description edits; `stacking-prs` owns the chain mechanics;
 
 2. Over 500 lines, or more than one concern → **`stack-split` first**, before anything
    opens. Splitting after the PR exists wastes the reviewer's first pass.
-3. Confirm the diff went through `skills/pruning-comments/SKILL.md`. If it did not, do that
-   now — it is a separate pass for a reason.
+3. Confirm the diff went through `skills/pruning-comments/SKILL.md`. If it did not, return
+   the slice to its owner; you have no edit tools.
 4. Open the PR with `create-pr`: **draft**, linked to
    the issue, base set correctly, repository template preserved.
 5. Write the body: the one concern, the acceptance criteria it satisfies, the verification
    evidence, and for a stack, the position in the chain with parent and child links. A
-   workaround or a deviation gets its own section. When a change is user-visible, capture
-   the affected states from a preview or local environment and attach local images with
-   `gh --attach`, following [GitHub attachments](../docs/guide/github-attachments.md). Ask
-   the user for images only when the running interface cannot be reached.
+   workaround or a deviation gets its own section. When a change is user-visible, attach the
+   screenshots the brief names with `gh --attach`, following
+   [GitHub attachments](../docs/guide/github-attachments.md). The `qa-verifier` lane
+   captures them; do not capture your own.
 6. Assign the reviewer team with `requesting-reviewers`. **A PR with no
    reviewer team has no path to merge and is not done.**
-7. Check CI with `the project CI checks`. Red → the slice goes to `unblocker`.
+7. Check CI on the PR head. Report each red check with its run link; the coordinator sends it
+   to `devops` for triage.
 8. Report the PR link back for the state file and the session comment.
 
 ## Never

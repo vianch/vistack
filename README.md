@@ -8,7 +8,7 @@ whether to merge.
 [Install](#install) · [Try a request](#usage) · [How it works](#how-it-works) ·
 [Follow a run](#follow-a-run) · [Guides](#what-it-gives-you) · [Troubleshooting](#troubleshooting)
 
-**Version:** `0.40.1`
+**Version:** `0.41.0`
 
 ## Install
 
@@ -189,13 +189,14 @@ A new commit gets a separate evidence directory.
 
 [Run QA on a PR](docs/guide/examples.md#a-qa-pass-with-video) ·
 [Record a scenario by hand](docs/guide/examples.md#record-a-browser-scenario) ·
+[Recorder commands](docs/guide/qa-video.md) ·
 [Attach evidence to GitHub](docs/guide/github-attachments.md)
 
 ## Reuse in another project repository
 
 Before handing off a ticket, check the base branch, reviewer team and
 [approved repositories](skills/keep-origins-in-realm/SKILL.md). Confirm the project has
-all three prerequisites.
+all three [prerequisites](docs/guide/project-setup.md).
 
 - Lint and test commands that pass on the base branch.
 - A PR preview or an approved QA environment running the exact commit.
@@ -320,6 +321,10 @@ each session.
 
 ## Update guide
 
+After updating, run `decisions on` once with `--jev`, `--cloudflare` or `--ollama-url <url>` in
+each project whose switch file turns that tier on. A tier your own environment turns on, such as
+with `VISTACK_LAYA_JEV=1`, needs no approval.
+
 ### Update an existing Claude Code installation
 
 Run `claude plugin update vistack` in a terminal or `/plugin update vistack` in
@@ -382,5 +387,6 @@ The [Claude Code](.claude-plugin/plugin.json), [Codex](.codex-plugin/plugin.json
 and [Grok Build](.grok-plugin/plugin.json) versions must match the README.
 [OpenCode](integrations/opencode/vistack.js) follows the checkout.
 
+[Development guide](docs/guide/development.md) ·
 [Writing and testing contracts](docs/guide/writing-contracts.md) ·
 [Release versioning](CLAUDE.md#versioning) · [Back to install](#install)

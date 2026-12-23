@@ -37,6 +37,18 @@ review. You get a push notification only when something was posted or needs you.
 Both go through `skills/review-pr/scripts/post-review.mjs` as you, in your voice, and carry no
 mention of a tool, agent, or model.
 
+Before a lane reads a checkout, its agent instruction files are renamed to `<name>.untrusted`.
+Symbolic links that lead outside the checkout or into its `.git`, or that do not resolve, are
+removed.
+
+The script refuses text that holds a secret in a known token format. That check is not proof
+that no secret gets posted. The watch never rewords the text to get it past the check. A reply
+with a likely secret is not posted, and the mention goes to needs-you with the kind of secret as
+the reason. In a review, a comment with a likely secret is withheld and the rest is posted.
+Nothing is posted when the review body itself is refused, when no comment is left, or when the
+rest is refused too, and that review is recorded as skipped. Either way the pass report has a
+needs-you line for the review.
+
 ## What it never does
 
 - Approve or request changes. Those are merge decisions, and they stay yours.

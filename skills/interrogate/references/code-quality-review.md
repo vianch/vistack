@@ -10,7 +10,7 @@ path to a cleaner shape exists, name it.
    conditional, or layer disappear. Deleting complexity beats rearranging it.
 2. **The 5,000-token line.** A file over 5,000 tokens (bytes / 4) no longer fits an agent's
    working context beside the rest of its slice. Run
-   `node "${CLAUDE_PLUGIN_ROOT}/skills/token-guard/scripts/token-guard.mjs" check --files <changed files>`;
+   `node "{PLUGIN_ROOT}/skills/token-guard/scripts/token-guard.mjs" check --files '<path>' '<path>'`;
    a file the change pushes over the limit is a finding that carries the split the command
    prints (`skills/token-guard/SKILL.md`). The same holds for a file pushed from under 1,000
    lines to over it: extract a module, helper, or subcomponent instead.

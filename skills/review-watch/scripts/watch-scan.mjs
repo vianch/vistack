@@ -288,7 +288,7 @@ export const scan = ({ realm, since, maxSearches = defaultMaxSearches, gh, now =
     return result;
   };
 
-  // user: can refuse an organization; org: is tried once, as refreshPrs in hooks/register.tsx does.
+  // user: can refuse an organization; org: is tried once, as refreshPrs in hooks/engine/workflow.ts does.
   let scope = "user";
   let opening;
   try {

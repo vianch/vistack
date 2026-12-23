@@ -8,33 +8,12 @@ import {
   readKeepAwake,
   shouldHoldAwake,
 } from '../hooks/lib/awake'
-import {
-  ABSENT_GRACE_MS,
-  MONITOR_CAP,
-  NO_END_REPORT,
-  applyChange,
-  fromAgents,
-  fromCronList,
-  fromRuns,
-  fromStopSnapshot,
-  fromTaskNotifications,
-  fromToolCall,
-  isFinished,
-  isLongRunning,
-  isOpen,
-  isSessionWorking,
-  mergeMonitors,
-  nextCronAt,
-  noteFromTask,
-  resolveAbsent,
-  settle,
-  sortMonitors,
-  stopAllCalls,
-  stopCall,
-  stoppedBy,
-  summary,
-  taskNotesFrom,
-} from '../hooks/lib/monitors'
+import { nextCronAt } from '../hooks/lib/cron'
+import { fromToolCall } from '../hooks/lib/monitor-calls'
+import { ABSENT_GRACE_MS, NO_END_REPORT, fromTaskNotifications, noteFromTask, resolveAbsent, settle, taskNotesFrom } from '../hooks/lib/monitor-ends'
+import { MONITOR_CAP, applyChange, isFinished, isOpen, mergeMonitors } from '../hooks/lib/monitor-row'
+import { fromAgents, fromCronList, fromRuns } from '../hooks/lib/monitor-sources'
+import { isLongRunning, isSessionWorking, sortMonitors, stopAllCalls, stopCall, stoppedBy, summary } from '../hooks/lib/monitors'
 import { iconsOf, paletteOf } from '../hooks/lib/theme'
 import { monitorsSection, selectKey } from '../hooks/tabs/monitors'
 
@@ -121,7 +100,7 @@ describe('monitors from tool calls', () => {
 
   test('a wakeup is keyed by its fire time and stop: true ends every wakeup', async () => {
     const wakeup = started(
-      fromToolCall('ScheduleWakeup', { delaySeconds: 600, prompt: '/loop /vistack babysit s1', reason: 'CI takes ten minutes' }, { scheduledFor: 601_000 }, 1000),
+      fromToolCall('ScheduleWakeup', { delaySeconds: 600, prompt: '/loop /vistack:vistack babysit s1', reason: 'CI takes ten minutes' }, { scheduledFor: 601_000 }, 1000),
     )
 
     expect([wakeup.id, wakeup.status, wakeup.nextAt, wakeup.isLoop, wakeup.canCancel]).toEqual(['wakeup:601000', 'active', 601_000, true, true])
@@ -170,7 +149,7 @@ describe('monitor changes', () => {
   test('a row that ended stays ended and keeps the time it was first seen', async () => {
     const list = mergeMonitors([row('b1', { endedAt: 9, startedAt: 5, status: 'stopped' }), row('b2', { startedAt: 5 })], [
       row('b1', { startedAt: 20 }),
-      row('b2', { label: 'renamed', source: 'stop-snapshot', startedAt: 20 }),
+      row('b2', { label: 'renamed', source: 'cron-list', startedAt: 20 }),
     ])
 
     expect(list.map(monitor => [monitor.status, monitor.startedAt, monitor.label, monitor.source])).toEqual([
@@ -190,28 +169,14 @@ describe('monitor changes', () => {
   })
 })
 
-describe('the Stop snapshot', () => {
-  const tasks = [{ command: 'npm run dev', description: 'dev server', id: 'b1', status: 'running', type: 'shell' }]
+describe('the CronList answer', () => {
+  test('an empty list ends the crons, says so by absence, and touches no task', async () => {
+    const list = fromCronList([row('b1'), row('m1', { kind: 'monitor' }), row('c1', { kind: 'cron', status: 'active' })], [], 100)
 
-  test('a family sent empty marks its open tasks absent and ends its crons; a family left out ends nothing', async () => {
-    const list = [row('b1'), row('m1', { kind: 'monitor' }), row('c1', { kind: 'cron', status: 'active' })]
-    const sent = fromStopSnapshot(list, { crons: [], tasks }, 100)
-
-    expect(sent.map(monitor => [monitor.id, monitor.status, monitor.absentSince, monitor.endedBy])).toEqual([
+    expect(list.map(monitor => [monitor.id, monitor.status, monitor.endedAt, monitor.endedBy])).toEqual([
       ['b1', 'running', undefined, undefined],
-      ['m1', 'running', 100, undefined],
-      ['c1', 'done', undefined, 'absence'],
-    ])
-    expect(fromStopSnapshot(sent, { tasks }, 150)[1]?.absentSince).toBe(100)
-    expect(fromStopSnapshot(list, { crons: undefined, tasks: undefined }, 100).map(monitor => monitor.status)).toEqual(['running', 'running', 'active'])
-  })
-
-  test('a snapshot from a subagent adds what it sees and ends nothing', async () => {
-    const list = fromStopSnapshot([row('m1', { kind: 'monitor' })], { tasks }, 100, false)
-
-    expect(list.map(monitor => [monitor.id, monitor.status, monitor.source])).toEqual([
-      ['m1', 'running', 'tool'],
-      ['b1', 'running', 'stop-snapshot'],
+      ['m1', 'running', undefined, undefined],
+      ['c1', 'done', 100, 'absence'],
     ])
   })
 
@@ -219,25 +184,25 @@ describe('the Stop snapshot', () => {
     const at = new Date(2026, 9, 5, 10, 0, 0).getTime()
     const fireAt = new Date(2026, 9, 5, 10, 10, 20).getTime()
     const wakeup = started(fromToolCall('ScheduleWakeup', { delaySeconds: 620, prompt: '/loop x' }, { scheduledFor: fireAt }, at))
-    const crons = [{ id: 'cron-77', prompt: '/loop x', recurring: false, schedule: '10 10 5 10 *' }]
-    const list = fromStopSnapshot([wakeup], { crons, tasks: [] }, at)
+    const crons = [{ cron: '10 10 5 10 *', id: 'cron-77', prompt: '/loop x', recurring: false }]
+    const list = fromCronList([wakeup], crons, at)
 
     expect(list.map(monitor => [monitor.id, monitor.status])).toEqual([['wakeup:' + fireAt, 'active']])
-    // With no recorded wakeup the snapshot's own row stands, as a cancellable loop wakeup.
-    const alone = fromStopSnapshot([], { crons }, at)[0]
+    // With no recorded wakeup the listed row stands, as a cancellable loop wakeup.
+    const alone = fromCronList([], crons, at)[0]
 
     expect([alone?.kind, alone?.isLoop, alone?.canCancel, stopCall(alone ?? row('x')).isAllowed]).toEqual(['wakeup', true, true, true])
   })
 
   test('a one-shot cron that is not a loop stays a cron, and a recorded wakeup survives an empty crons list', async () => {
     const wakeup = row('wakeup:5', { isLoop: true, kind: 'wakeup', nextAt: 5 * MINUTE, status: 'active' })
-    const list = fromStopSnapshot([wakeup], { crons: [{ id: 'c9', prompt: 'remind me', recurring: false, schedule: '0 9 * * *' }] }, 0)
+    const list = fromCronList([wakeup], [{ cron: '0 9 * * *', id: 'c9', prompt: 'remind me', recurring: false }], 0)
 
     expect(list.map(monitor => [monitor.id, monitor.kind, monitor.status])).toEqual([
       ['wakeup:5', 'wakeup', 'active'],
       ['c9', 'cron', 'active'],
     ])
-    expect(fromStopSnapshot([wakeup], { crons: [] }, 0)[0]?.status).toBe('active')
+    expect(fromCronList([wakeup], [], 0)[0]?.status).toBe('active')
   })
 })
 
@@ -349,7 +314,7 @@ describe('reading monitors', () => {
 
 describe('stopping monitors', () => {
   test('each kind goes to the tool that ends it, or says why it cannot', async () => {
-    for (const kind of ['monitor', 'shell', 'agent', 'workflow', 'other'] as const) {
+    for (const kind of ['monitor', 'shell', 'agent', 'workflow'] as const) {
       expect(stopCall(row('t1', { kind }))).toEqual({ call: { task_id: 't1', tool: 'TaskStop' }, isAllowed: true, verb: 'stop' })
     }
     expect(stopCall(row('c1', { kind: 'cron', status: 'active' }))).toEqual({ call: { id: 'c1', tool: 'CronDelete' }, isAllowed: true, verb: 'cancel' })
@@ -429,24 +394,21 @@ describe('the seven states', () => {
     expect(Object.keys(summary([], 0)).filter(key => statuses.includes(key as DeckMonitorStatus))).toHaveLength(statuses.length)
   })
 
-  test('a snapshot task keeps the engine word: killed stays killed, error is dead', async () => {
-    const list = fromStopSnapshot(
-      [],
-      {
-        tasks: [
-          { description: 'job', id: 'b1', status: 'killed', type: 'shell' },
-          { description: 'job', id: 'b2', status: 'error', type: 'shell' },
-          { description: 'job', id: 'b3', status: 'pending', type: 'shell' },
-        ],
-      },
+  test('an end report keeps the engine word: killed stays killed, error is dead, and a word that ends nothing leaves the row open', async () => {
+    const list = fromTaskNotifications(
+      [row('b1'), row('b2'), row('b3')],
+      [
+        { status: 'killed', taskId: 'b1' },
+        { status: 'error', taskId: 'b2' },
+        { status: 'pending', taskId: 'b3' },
+      ],
       40,
-      false,
     )
 
     expect(list.map(monitor => [monitor.id, monitor.status, monitor.rawStatus, monitor.endedBy, monitor.canStop])).toEqual([
       ['b1', 'killed', 'killed', 'report', false],
       ['b2', 'dead', 'error', 'report', false],
-      ['b3', 'running', 'pending', undefined, true],
+      ['b3', 'running', undefined, undefined, true],
     ])
   })
 
@@ -484,15 +446,15 @@ describe('end reports', () => {
     ])
   })
 
-  test('a task absent from a complete snapshot waits out the grace, then ends dead once end reports are known to arrive', async () => {
-    const absent = fromStopSnapshot([row('b1', { detail: 'npm run dev' })], { tasks: [] }, 100)
+  test('a watch past its deadline waits out the grace, then ends dead once end reports are known to arrive', async () => {
+    const overdue = [row('b1', { deadlineAt: 100, detail: 'npm run dev' })]
 
-    expect(resolveAbsent(absent, 100 + ABSENT_GRACE_MS - 1, true)[0]?.status).toBe('running')
+    expect(resolveAbsent(overdue, 100 + ABSENT_GRACE_MS - 1, true)[0]?.status).toBe('running')
 
-    const dead = resolveAbsent(absent, 100 + ABSENT_GRACE_MS, true)
+    const dead = resolveAbsent(overdue, 100 + ABSENT_GRACE_MS, true)
 
-    expect(dead.map(monitor => [monitor.status, monitor.endedBy, monitor.endedAt, monitor.absentSince, monitor.detail])).toEqual([
-      ['dead', 'absence', 100, undefined, 'npm run dev'],
+    expect(dead.map(monitor => [monitor.status, monitor.endedBy, monitor.endedAt, monitor.detail])).toEqual([
+      ['dead', 'absence', 100, 'npm run dev'],
     ])
 
     const refined = fromTaskNotifications(dead, [{ status: 'completed', taskId: 'b1' }], 9_999_999)
@@ -501,18 +463,18 @@ describe('end reports', () => {
     expect(fromTaskNotifications(refined, [{ status: 'failed', taskId: 'b1' }], 0)).toEqual(refined)
   })
 
-  test('with no end report seen yet this session, an absent task ends done and says so; a later report still refines it', async () => {
-    const absent = fromStopSnapshot([row('b1', { detail: 'npm run dev' })], { tasks: [] }, 100)
-    const done = resolveAbsent(absent, 100 + ABSENT_GRACE_MS, false)
+  test('with no end report seen yet this session, an overdue watch ends done and says so; a later report still refines it', async () => {
+    const overdue = [row('b1', { deadlineAt: 100, detail: 'npm run dev' })]
+    const done = resolveAbsent(overdue, 100 + ABSENT_GRACE_MS, false)
 
     expect(done.map(monitor => [monitor.status, monitor.endedBy, monitor.detail])).toEqual([['done', 'absence', `npm run dev · ${NO_END_REPORT}`]])
-    expect(resolveAbsent([{ ...(absent[0] ?? row('x')), detail: '' }], 100 + ABSENT_GRACE_MS, false)[0]?.detail).toBe(NO_END_REPORT)
+    expect(resolveAbsent([row('b1', { deadlineAt: 100 })], 100 + ABSENT_GRACE_MS, false)[0]?.detail).toBe(NO_END_REPORT)
     expect(
       fromTaskNotifications(done, [{ status: 'failed', taskId: 'b1' }], 500).map(monitor => [monitor.status, monitor.endedBy, monitor.detail]),
     ).toEqual([['dead', 'report', 'npm run dev']])
   })
 
-  test('with no snapshot ever, a shell runs until its report, a watch past its deadline waits out the grace, and a cron ends by clock', async () => {
+  test('a shell runs until its report, a watch past its deadline waits out the grace, and a cron ends by clock', async () => {
     const at = new Date(2026, 9, 5, 10, 0).getTime()
     const deadline = at + 300_000
     const list = [
@@ -561,15 +523,6 @@ describe('end reports', () => {
       ['m1', 'killed', 'report', deadline],
       ['c1', 'done', 'clock', at],
     ])
-  })
-
-  test('a task seen again is no longer absent', async () => {
-    const tasks = [{ description: 'dev', id: 'b1', status: 'running', type: 'shell' }]
-    const absent = fromStopSnapshot([row('b1')], { tasks: [] }, 100)
-    const back = fromStopSnapshot(absent, { tasks }, 130, false)
-
-    expect(back[0]?.absentSince).toBeUndefined()
-    expect(resolveAbsent(back, 100 + 10 * ABSENT_GRACE_MS, true)[0]?.status).toBe('running')
   })
 
   test('a report ends an open row, never one the deck or the session already ended, and ignores unknown words and ids', async () => {
@@ -634,9 +587,9 @@ describe('work a subagent owns', () => {
     expect(fromAgents(shells, [agent('a1', 'completed')], 9).map(monitor => monitor.status)).toEqual(['running', 'running', 'running'])
   })
 
-  test('the owner recorded at start survives a snapshot of the same task', async () => {
+  test('the owner recorded at start survives a later sighting of the same task', async () => {
     const shell = started(fromToolCall('Bash', { command: 'npm test' }, owned('b1'), 0, 'a1'))
-    const seen = fromStopSnapshot([shell], { tasks: [{ command: 'npm test', description: 'npm test', id: 'b1', status: 'running', type: 'shell' }] }, 5, false)
+    const seen = mergeMonitors([shell], [row('b1', { startedAt: 5 })])
 
     expect(seen[0]?.ownerAgentId).toBe('a1')
     expect(fromAgents(seen, [agent('a1', 'failed')], 6)[0]?.status).toBe('done')
@@ -670,20 +623,13 @@ describe('relaunch recipes', () => {
     expect(recipe('Workflow', { name: 'qa' }, { status: 'async_launched', taskId: 'w1' })).toBeUndefined()
   })
 
-  test('a snapshot shell has a recipe only when its whole command is there, and the recipe from the tool call wins', async () => {
-    const shell = (id: string, command?: string) => ({ description: 'dev', id, status: 'running', type: 'shell', ...(command === undefined ? {} : { command }) })
-    const list = fromStopSnapshot([], { tasks: [shell('b1', 'npm run dev'), shell('b2', 'npm run x... [+1200 chars]'), shell('b3')] }, 0, false)
+  test('CronList gives a job no recipe, and the recipe from the tool call wins', async () => {
+    const jobs = [{ cron: '0 9 * * *', id: 'c1', prompt: 'check CI' }]
+    const fromTool = started(fromToolCall('CronCreate', { cron: '0 9 * * *', prompt: 'check CI' }, { id: 'c1' }, 0))
 
-    expect(list.map(monitor => monitor.relaunch)).toEqual([
-      { input: { command: 'npm run dev', description: 'dev', run_in_background: true }, tool: 'Bash', via: 'tool' },
-      undefined,
-      undefined,
-    ])
-
-    const fromTool = started(fromToolCall('Bash', { command: 'npm run dev -- --port 3' }, { backgroundTaskId: 'b1' }, 0))
-    const merged = fromStopSnapshot([fromTool], { tasks: [shell('b1', 'npm run dev')] }, 10, false)
-
-    expect(merged[0]?.relaunch).toEqual(fromTool.relaunch)
+    expect(fromCronList([], jobs, 0)[0]?.relaunch).toBeUndefined()
+    expect(fromTool.relaunch).toBeDefined()
+    expect(fromCronList([fromTool], jobs, 10)[0]?.relaunch).toEqual(fromTool.relaunch)
   })
 })
 

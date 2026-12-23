@@ -63,13 +63,13 @@ Always write a local file, at the user's path or at
 `<state-root>/reports/<slug>-<type>.html`. A run report is `<state-root>/reports/<slug>.html`.
 The state root is git-ignored, so reports never land in a commit.
 
-On Claude Code, when the Artifact tool exists, the main session also publishes the artifact
-form. The artifact form is `--artifact` output for a run report, and for any other page the
-file without its doctype and meta lines. Load the host's `artifact-design` skill first, plus
-`dataviz` for a chart and `artifact-diagramming` for a diagram when the host has them.
-Publish and give the link. Artifacts start private; sharing is the user's call. A page that
-holds a credential, token, cookie, or secret value is never published. Keep the local file
-and say why.
+On Claude Code, when the user asks for a published page and the Artifact tool exists, the main
+session also publishes the artifact form. That form is `--artifact` output for a run report,
+and for any other page the file without its doctype and meta lines. Load the host's
+`artifact-design` skill first, plus `dataviz` for a chart and `artifact-diagramming` for a
+diagram when the host has them. Publish and give the link. Artifacts start private; sharing is
+the user's call. A page that holds a credential, token, cookie, or secret value is never
+published. Keep the local file and say why.
 
 On Codex, Grok Build, and OpenCode, deliver the local file. When the user asks for a Claude
 artifact there, also deliver the artifact form as its own file (a script's `--artifact`
@@ -81,8 +81,8 @@ rows: `report-rendered` with the file path as evidence, and `report-published` w
 artifact URL as evidence (`docs/guide/ledger-format.md`).
 
 Run the script from the consuming repository so relative `--state`, `--ledger`, and `--out`
-paths stay in the project; its path resolves from the plugin root (router, Host adapter). It
-needs Node 18 or later.
+paths stay in the project; its path resolves from the plugin root you were given, which
+replaces a literal `CLAUDE_PLUGIN_ROOT`. It needs Node 18 or later.
 
 ## Naming boundary
 

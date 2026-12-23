@@ -6,24 +6,16 @@ can read the ledger without loading urllib.
 
 from __future__ import annotations
 
-from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
-import json
 import math
 import os
 from pathlib import Path
-import tempfile
-from typing import Any, Callable, Iterator
+from typing import Any, Callable
 
-try:
-    import fcntl
-except ImportError:
-    fcntl = None  # type: ignore[assignment]
-
-from .config import cache_dir
-from .errors import LayaUnavailable
+from .errors import RequestRejected
+from .files import cache_dir, locked, number, read_record, write_json
 
 
 API_URL = "https://api.cloudflare.com/client/v4"
@@ -109,8 +101,19 @@ def _next_reset(now: datetime) -> datetime:
     return now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
 
 
-def _number(value: Any) -> float:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+def _used(record: dict[str, Any]) -> tuple[float, int]:
+    return max(0.0, number(record.get("neurons"))), max(0, int(number(record.get("calls"))))
+
+
+def _held_until(record: dict[str, Any], now: datetime) -> tuple[float, float]:
+    """When a reported exhaustion and a refusal end, 0 for one not in force. Later than the next
+    reset, or than one cooldown, is a clock that moved or a damaged record."""
+
+    def until(field: str, latest: float) -> float:
+        found = number(record.get(field))
+        return found if now.timestamp() < found <= latest else 0.0
+
+    return until("exhausted_until", _next_reset(now).timestamp()), until("refused_until", now.timestamp() + REFUSAL_COOLDOWN_S)
 
 
 @dataclass(frozen=True)
@@ -132,13 +135,6 @@ class NeuronBudget:
         self.cap = cap
         self.path = path or cache_dir() / "cloudflare-status.json"
 
-    def _read(self) -> dict[str, Any]:
-        try:
-            value = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return value if isinstance(value, dict) else {}
-
     def _record(self, ledger: dict[str, Any], now: datetime) -> dict[str, Any]:
         found = ledger.get(self.key)
         record = dict(found) if isinstance(found, dict) else {}
@@ -147,44 +143,20 @@ class NeuronBudget:
             record.update(day=day, neurons=0.0, calls=0)
         return record
 
-    @contextmanager
-    def _locked(self) -> Iterator[None]:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        if fcntl is None:
-            yield
-            return
-        with open(self.path.with_name(self.path.name + ".lock"), "a", encoding="utf-8") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(handle, fcntl.LOCK_UN)
-
-    def _write(self, ledger: dict[str, Any]) -> None:
-        handle, temporary = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=self.path.parent)
-        try:
-            with os.fdopen(handle, "w", encoding="utf-8") as stream:
-                json.dump(ledger, stream, sort_keys=True)
-            os.replace(temporary, self.path)
-        except BaseException:
-            with suppress(OSError):
-                os.unlink(temporary)
-            raise
-
     def _update(self, change: Callable[[dict[str, Any], datetime], Any], *, required: bool = False) -> Any:
         try:
-            with self._locked():
-                ledger = self._read()
+            with locked(self.path):
+                ledger = read_record(self.path)
                 now = _now()
                 record = self._record(ledger, now)
                 result = change(record, now)
                 ledger[self.key] = record
-                self._write(ledger)
+                write_json(self.path, ledger)
                 return result
         except OSError as exc:
             if required:
                 # Without a record the cap cannot hold, so nothing is sent.
-                raise LayaUnavailable(f"cannot record Cloudflare Neuron use in {self.path.parent}: {exc.strerror or exc}") from exc
+                raise RequestRejected(f"cannot record Cloudflare Neuron use in {self.path.parent}: {exc.strerror or exc}") from exc
             return None
 
     def reserve(self, estimate: float) -> Reservation:
@@ -193,13 +165,13 @@ class NeuronBudget:
         def change(record: dict[str, Any], now: datetime) -> Reservation:
             blocked = _blocked(record, now)
             if blocked:
-                raise LayaUnavailable(blocked)
-            used = _number(record.get("neurons"))
+                raise RequestRejected(blocked)
+            used, calls = _used(record)
             if used + estimate > self.cap:
                 hours = (_next_reset(now) - now).total_seconds() / 3600
-                raise LayaUnavailable(f"daily free Neuron cap reached: used {used:,.2f} of {self.cap:,}; resets 00:00 UTC in {hours:.1f}h")
+                raise RequestRejected(f"daily free Neuron cap reached: used {used:,.2f} of {self.cap:,}; resets 00:00 UTC in {hours:.1f}h")
             record["neurons"] = used + estimate
-            record["calls"] = int(_number(record.get("calls"))) + 1
+            record["calls"] = calls + 1
             return Reservation(record["day"], estimate)
 
         return self._update(change, required=True)
@@ -208,8 +180,8 @@ class NeuronBudget:
         def change(record: dict[str, Any], _moment: datetime) -> None:
             # A reservation from before midnight went with its day.
             if record["day"] == reservation.day:
-                record["neurons"] = max(0.0, _number(record.get("neurons")) + neurons_delta)
-                record["calls"] = max(0, int(_number(record.get("calls"))) + calls_delta)
+                used, calls = _used(record)
+                record.update(neurons=max(0.0, used + neurons_delta), calls=max(0, calls + calls_delta))
 
         self._update(change)
 
@@ -235,11 +207,11 @@ class NeuronBudget:
 
     def snapshot(self) -> dict[str, Any]:
         now = _now()
-        record = self._record(self._read(), now)
-        used = _number(record.get("neurons"))
-        refused_until = _number(record.get("refused_until"))
+        record = self._record(read_record(self.path), now)
+        used, calls = _used(record)
+        exhausted_until, refused_until = _held_until(record, now)
         refused = None
-        if refused_until > now.timestamp():
+        if refused_until:
             refused = {
                 "until": datetime.fromtimestamp(refused_until, timezone.utc).isoformat(),
                 "status": record.get("refused_status"),
@@ -251,21 +223,20 @@ class NeuronBudget:
             "cap": self.cap,
             "free_allocation": FREE_NEURONS_PER_DAY,
             "remaining": round(max(0.0, self.cap - used), 4),
-            "calls": int(_number(record.get("calls"))),
+            "calls": calls,
             "resets_at": _next_reset(now).isoformat(),
-            "exhausted": _number(record.get("exhausted_until")) > now.timestamp(),
+            "exhausted": bool(exhausted_until),
             "refused": refused,
         }
 
 
 def _blocked(record: dict[str, Any], now: datetime) -> str | None:
     stamp = now.timestamp()
-    exhausted_until = _number(record.get("exhausted_until"))
-    if exhausted_until > stamp:
+    exhausted_until, refused_until = _held_until(record, now)
+    if exhausted_until:
         hours = (exhausted_until - stamp) / 3600
         return f"Cloudflare reported the daily free Neuron allocation used up (code 3036); resets 00:00 UTC in {hours:.1f}h"
-    refused_until = _number(record.get("refused_until"))
-    if refused_until > stamp:
+    if refused_until:
         return (
             f"Cloudflare refused recently (HTTP {record.get('refused_status')}, code {record.get('refused_code')}); "
             f"retry in {(refused_until - stamp) / 60:.0f} min"

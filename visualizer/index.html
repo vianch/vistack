@@ -224,7 +224,6 @@
 
       .summary-value { margin: 0; color: var(--color-off-black); font-size: var(--text-label); }
       .summary-value.serif { font-family: var(--font-untitled-serif); font-size: var(--text-subheading); }
-      .summary-value.muted { color: var(--color-smoke); }
 
       .pipeline {
         display: grid;
@@ -295,13 +294,6 @@
       .activity td:last-child { color: var(--color-graphite); }
       .result-pass { color: #22834b; }
       .result-fail { color: var(--color-crimson); }
-
-      .map { display: grid; grid-template-columns: repeat(7, minmax(150px, 1fr)); gap: 12px; overflow-x: auto; }
-      .map-column { min-width: 150px; }
-      .map-column-title { min-height: 38px; border-bottom: 1px solid var(--color-ash); color: var(--color-smoke); font-size: var(--text-caption); text-transform: uppercase; }
-      .map-items { display: grid; gap: 8px; padding-top: 12px; }
-      .map-item { border: 1px solid var(--color-ash); border-radius: var(--radius-pill); padding: 10px 12px; background: var(--color-parchment); font-size: var(--text-caption); }
-      .map-item small { display: block; margin-top: 4px; color: var(--color-smoke); font-size: 10px; }
 
       .archify-shell { --archify-bg: #0b1220; --archify-grid: #203047; --archify-ink: #f8fafc; --archify-muted: #94a3b8; --archify-border: #334155; --archify-accent: #34d399; position: relative; overflow: hidden; border: 1px solid var(--archify-border); border-radius: 28px; background: var(--archify-bg); color: var(--archify-ink); }
       .archify-shell[data-theme="light"] { --archify-bg: #f8fafc; --archify-grid: #dbe4ee; --archify-ink: #0f172a; --archify-muted: #64748b; --archify-border: #cbd5e1; --archify-accent: #059669; }
@@ -891,8 +883,12 @@
         viewLabel();
         syncLabel();
         render(current);
-        refresh();
-        window.setInterval(() => { if (liveSync) refresh(); }, 5000);
+        if (!document.hidden) refresh();
+        window.setInterval(() => { if (liveSync && !document.hidden) refresh(); }, 5000);
+        document.addEventListener("visibilitychange", () => {
+          const isFirstLoad = current === demo;
+          if (!document.hidden && (liveSync || isFirstLoad)) refresh();
+        });
       })();
     </script>
   </body>

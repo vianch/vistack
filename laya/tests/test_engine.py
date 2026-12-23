@@ -196,8 +196,7 @@ class DecisionEngineTests(unittest.TestCase):
         engine = DecisionEngine(backend="ollama", ollama_model="clef-flash", jev=True)
         self.assertEqual([name for name, _ in engine.ladder()], ["ollama:clef-flash", "jev"])
         engine._backend = FailingBackend()
-        engine._fallback_backend = JevStandIn()
-        engine._fallbacks = [("jev", engine._fallback_backend)]
+        engine._fallbacks = [("jev", JevStandIn())]
         result = engine.decide(self.split_fork())
         self.assertEqual(result.backend, "jev")
         self.assertTrue(result.fallback_used)

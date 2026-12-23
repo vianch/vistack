@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { applyChange, fromCronList, fromToolCall } from '../hooks/lib/monitors'
+import { fromToolCall } from '../hooks/lib/monitor-calls'
+import { applyChange } from '../hooks/lib/monitor-row'
+import { fromCronList } from '../hooks/lib/monitor-sources'
 import {
   ARM_RETRY_MS,
   CLEAN_TEXT,
@@ -185,7 +187,7 @@ describe('isWatchLoop', () => {
   })
 
   test('does not match another loop, another watch command, or work that is not a loop', async () => {
-    expect(isWatchLoop(cronRow('c1', NOW, '/vistack babysit s1'))).toBe(false)
+    expect(isWatchLoop(cronRow('c1', NOW, '/vistack:vistack babysit s1'))).toBe(false)
     expect(isWatchLoop(cronRow('c2', NOW, '/vistack:review-watch status'))).toBe(false)
     expect(
       isWatchLoop(
@@ -283,7 +285,7 @@ describe('planWatch', () => {
   test('retires every open watch cron but the newest, and leaves other loops and ended rows alone', async () => {
     const older = cronRow('c-old', NOW - 3 * HOUR)
     const newer = listedRow('c-new', NOW - HOUR)
-    const other = cronRow('c-other', NOW - 5 * HOUR, '/vistack babysit s1')
+    const other = cronRow('c-other', NOW - 5 * HOUR, '/vistack:vistack babysit s1')
     const canceled = applyChange([cronRow('c-gone', NOW - 9 * HOUR)], { at: NOW - 8 * HOUR, change: 'end', endedBy: 'deck', id: 'c-gone', status: 'canceled' })
 
     expect(plan({ monitors: [newer, other, older, ...canceled], watch: watch({ lastPassStartedAt: NOW - 5 * MINUTE }) })).toEqual({

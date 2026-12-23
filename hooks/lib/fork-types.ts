@@ -10,8 +10,6 @@ export const TIER_SELECTION = 'tier-selection'
 
 export const PLAYBOOK_SELECTION = 'playbook-selection'
 
-export const INTAKE_ANALYSIS = 'intake-analysis'
-
 export const NOT_A_SLICE = 'not a slice'
 
 // laya/schema.py's DECISION_TYPES in its order, each with the word its rows lead with.

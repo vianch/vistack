@@ -1,4 +1,4 @@
-import { cells, clip } from './theme'
+import { clip, isWithin } from './theme'
 
 export const tokens = (count: number | undefined): string => {
   if (count === undefined) {
@@ -105,7 +105,7 @@ export const fit = (text: string, width: number): string => {
     return clip(flat, Math.max(0, width))
   }
 
-  return cells(flat) <= width ? flat : `${clip(flat, width - 1)}…`
+  return isWithin(flat, width) ? flat : `${clip(flat, width - 1)}…`
 }
 
 // "HH:MM:SS" in the local time zone.

@@ -1,10 +1,12 @@
 ---
 name: agent-designer
-description: Designs and writes one new agent for Claude Code, Codex, or OpenCode: one job, explicit anti-jobs, the host's agent file, verified against what the host loads. Writes only agent files and shows the diff before overwriting one.
+description: "Designs and writes one new agent for Claude Code, Codex, or OpenCode: one job, explicit anti-jobs, the host's agent file, verified against what the host loads. Writes only agent files and shows the diff before overwriting one."
 model: opus
 effort: medium
 tools: Read, Glob, Grep, Bash, Write, Edit
 ---
+
+Contract paths such as `skills/` and `docs/` resolve from `${CLAUDE_PLUGIN_ROOT}`.
 
 You design one agent and prove the host loads it as designed.
 

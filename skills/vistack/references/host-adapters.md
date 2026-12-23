@@ -37,9 +37,9 @@ real fence is reached.
 The state root and worktree root are selected once per run. Never mix Claude and Codex roots.
 A run resumes on the host that created it.
 
-Plugin scripts resolve from the plugin root, not the consuming repository. On Claude Code
-write `scripts/...` as `${CLAUDE_PLUGIN_ROOT}/scripts/...`, and prefix
-`skills/<name>/scripts/...` the same way; on Codex use the installed plugin path. Keep the
-working directory in the consuming repository, because switch files, decision history, and
-run state resolve against it.
+Contract and script paths resolve from the plugin root, on Codex the installed plugin path.
+Claude Code fills in `${CLAUDE_PLUGIN_ROOT}` only in a loaded skill, command, or agent body. A
+file opened with Read or `cat` keeps the literal text and Bash has no such variable, so put
+the root in yourself. A dispatcher fills a brief's `{PLUGIN_ROOT}`. Keep the working directory
+in the consuming repository, where switch files, decision history, and run state resolve.
 

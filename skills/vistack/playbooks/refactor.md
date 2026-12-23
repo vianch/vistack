@@ -28,8 +28,10 @@ feature becomes a separate unit.
     the matching surface. Run tests in the run order of `skills/prove-it-works/SKILL.md`.
 11. Open a draft PR per slice, one concern and at most 500 changed lines. Include the baseline
     evidence and reader-load improvement.
-12. Dispatch QA spot checks to a background `qa-verifier` lane, then run `health-check` for
-    hidden behavior changes once it completes. Update state, ledger, and session record.
+12. Dispatch QA spot checks to a background `qa-verifier` lane. Once it completes, run
+    `health-check` for hidden behavior changes, briefed by
+    `skills/coordinate/references/health-check.md`. Update state, ledger, and
+    session record.
 13. When the router's Final report rule applies, render the run report with
     `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor `done`
     checkpoint on the PR set, pin, and equivalence evidence before calling the run

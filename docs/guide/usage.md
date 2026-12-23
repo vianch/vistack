@@ -18,7 +18,7 @@ one step, run `/vistack:vistack usage: <topic>` or `$vistack:vistack usage: <top
 ## Write the request
 
 ```
-/vistack <what you observed or want>. Done means <checkable condition>.
+/vistack:vistack <what you observed or want>. Done means <checkable condition>.
 Keep <behaviour that must not change>.
 ```
 
@@ -36,7 +36,7 @@ run. That is the one question it blocks on, because everything after is measured
 For a run you will review later, include the permission boundary and escape hatch:
 
 ```text
-/vistack I am going to bed. Migrate every caller to the new parser in an isolated worktree.
+/vistack:vistack I am going to bed. Migrate every caller to the new parser in an isolated worktree.
 Done means zero old callers, all parser fixtures pass, and the old API is deleted.
 Keep parser output unchanged. Commit and push branches, but do not merge.
 If the blocker loop cannot resolve a problem, stop with the full attempt dossier.
@@ -46,15 +46,54 @@ That request matches `overnight`. The run checks the predicate, makes one eviden
 change, verifies it, records one ledger row, and repeats. It stops at merge-ready drafts or
 one of the four fences.
 
+## Bare-name aliases (Claude Code)
+
+Claude Code lists plugin skills only as `/vistack:<name>`. A bare `/<name>` reaches a viStack
+skill only when nothing else claims the name: `/run` is Claude Code's bundled skill, and another
+installed plugin can ship `/qa-video`. An alias makes each bare name, such as `/qa-video` or
+`/review-pr`, always run viStack:
+
+```
+/vistack:aliases install
+```
+
+It writes `~/.claude/skills/<name>/SKILL.md` for every viStack skill and command, each one
+handing off to `/vistack:<name>`, which keeps working. `/vistack:aliases` with no argument
+shows what is installed, and `/vistack:aliases uninstall` removes only the aliases it wrote.
+
+- Claude Code's own command and skill names are skipped: `/run` replaces Claude Code's bundled
+  `/run` only after `/vistack:aliases install --replace run`, and `/advisor` stays the built-in
+  command. Other plugins' names are not checked, and the alias takes the bare name from them.
+- A name used by a skill or command in the `.claude/` of the current directory or a parent is
+  not written, because a personal skill would hide it; an alias already installed stays. A
+  skill or command of your own with that name is never touched.
+- `--replace`, `--skip`, and `--clear` persist, so a later plain `install` keeps your choices.
+- Rerun `/vistack:aliases install` after every plugin update. An alias for a skill that blocks
+  model invocation, such as `/improve`, reads the skill by the plugin's absolute path.
+- Codex is unchanged: invoke `$vistack:<name>`.
+
 ## Choosing the main session model
 
 The main session model is chosen when you launch Claude Code, for example
 `claude --model sonnet`; `--model` takes an alias such as `opus`, `sonnet`, or `fable`, or a
-full model name. The Agent tree defaults assume an Opus main session and describe what the
-coordinator should delegate. A Sonnet main session changes cost, not the delegation rules,
-and nothing in agent frontmatter needs editing. Advisor selection is a separate launch
-setting: `--advisor`, which `claude --help` does not list, or `advisorModel`
-(`skills/advisor/SKILL.md`, Setup).
+full model name. The Agent tree defaults (`skills/vistack/references/agent-tree.md`) assume an
+Opus main session and describe what the coordinator should delegate. A Sonnet main session
+changes cost, not the delegation rules, and nothing in agent frontmatter needs editing. Advisor
+selection is a separate launch setting: `--advisor`, which `claude --help` does not list, or
+`advisorModel` ([Advisor setup](#advisor-setup)).
+
+## Advisor setup
+
+The advisor reviews at three checkpoints (`skills/advisor/SKILL.md`). Set
+`"advisorModel": "opus"` in `~/.claude/settings.json`, or run `/advisor opus`.
+
+- The advisor needs the Anthropic API and a main model it ranks at or above. An Opus 5.5 main
+  session accepts Fable, or Opus 5 and later, so the Opus 5.5 advisor pairs with it. A Fable
+  main session accepts only a Fable advisor.
+- Every subagent here runs Haiku, Sonnet, or Opus, and each accepts that advisor. Subagents
+  inherit the advisor and apply the same pairing check.
+- `DISABLE_TELEMETRY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, and
+  `DISABLE_ERROR_REPORTING` stop feature-flag fetching and keep the advisor off.
 
 ## Ask the other coding agent
 
@@ -65,7 +104,7 @@ CLIs. [Consultation workflow](../../skills/coordinate/references/peer-consultati
 
 ## Sticky mode
 
-Once `/vistack` has run, the session is in viStack mode.
+Once `/vistack:vistack` has run, the session is in viStack mode.
 
 - **Follow-up turns stay in the mode.** Answer a question, add a constraint, ask for a
   change — it continues the open playbook at its next unchecked step. No re-invocation.
@@ -89,7 +128,7 @@ Once `/vistack` has run, the session is in viStack mode.
 4. Work is sliced, a conflict matrix decides what runs in parallel, and one agent per slice
    runs in its own worktree. The main session never writes code: every write goes to the
    agent that owns it, mechanical or complex by tier. The levels and the job-to-role map
-   live in `skills/vistack/SKILL.md` (Agent tree).
+   live in `skills/vistack/references/agent-tree.md`.
 5. Each finished slice raises its draft PR immediately.
 6. QA runs in a background lane against each PR's own preview, one lane per PR head, while
    other work continues. A pass needs a screenshot, and every browser scenario is also
@@ -174,15 +213,16 @@ none and suggests `/vistack:understanding-with-docs glossary` in its report.
 Ask for the page you want and viStack renders it:
 
 ```text
-/vistack make an HTML timeline of the login incident
-/vistack show the auth architecture as a diagram
+/vistack:vistack make an HTML timeline of the login incident
+/vistack:vistack show the auth architecture as a diagram
 ```
 
-What comes back is one self-contained HTML page at `<state-root>/reports/`, plus a private
-Claude artifact link on Claude Code. A run with more than one slice, or any unattended run,
-ends with a run report the same way, so the first thing to open after an overnight run is a
-page, not the ledger. "Explain how X works" with a recommendation stays `investigation`; a
-plain question runs `understanding`. Either answer may also render as a page. The contract is `skills/html-report/SKILL.md`.
+What comes back is one self-contained HTML page at `<state-root>/reports/`. It is a local file.
+On Claude Code it is also published as a private artifact only when you ask. A run with more
+than one slice, or any unattended run, ends with a run report the same way, so the first thing
+to open after an overnight run is a page, not the ledger. "Explain how X works" with a
+recommendation stays `investigation`; a plain question runs `understanding`. Either answer may
+also render as a page. The contract is `skills/html-report/SKILL.md`.
 
 ## Your own activity
 
@@ -216,16 +256,49 @@ Control comes back to you in exactly these cases, and nowhere else:
 | State file | Claude `.claude/state/<slug>.json`; Codex `.codex/vistack/state/<slug>.json` |
 | Decision ledger | The matching state root with `.tsv` extension |
 | Worktrees, one per slice | Claude `.claude/worktrees/<slug>-<slice>`; Codex `.codex/vistack/worktrees/<slug>-<slice>` |
-| Live agent sessions | the `Engineering work — agent sessions` comment on the issue |
+| Run status for people | the `Engineering work — status` comment on the issue: slice, branch, PR, phase |
 
 ## Resuming
 
-Session still alive → attach through the host's coordinator session operation, using the
-resume id in the session record.
+**The session is still alive** → attach through the host's coordinator-session operation:
 
-Session gone → `/vistack session-pickup <slug>`. It reads the state file and the ledger,
-reconciles them against `git worktree list`, `git branch -a`, and `gh pr view`, writes down
-every divergence, and resumes at the earliest unfinished phase.
+```
+<host attach command> <coordinator-session-id>
+```
+
+The id is `coordinator_session_id` in the state file, and a paused run tells you the resume
+command in the thread. Neither goes on the issue. Attach to the coordinator, not to an
+implementer. An implementer gives you one slice. The coordinator gives you the run.
+
+**The session is gone** → reconstruct from disk:
+
+```
+/vistack:vistack session-pickup <slug>
+```
+
+It reads the host's state file and ledger, reconciles them against `git worktree list`,
+`git branch -a`, `gh pr view` and `gh issue view`, writes down every divergence as a
+`reconciled` ledger row, prunes the worktrees no longer needed, upserts the status comment,
+and resumes at the earliest unfinished phase.
+
+The state file records intent and the ledger records what happened. After a crash they
+disagree, and reconciliation is the step that decides which is true. Column semantics:
+[`ledger-format.md`](ledger-format.md).
+
+## Reviewing another author's PR
+
+`review-pr` reads a checkout its author controls, so these guards apply:
+
+- Before any reviewer reads the checkout, its instruction files (`CLAUDE.md`, `AGENTS.md`,
+  `.claude/`, `.codex/` and the like) are renamed to `<name>.untrusted`, so they do not load
+  as instructions.
+- Symbolic links that lead outside the checkout or into its `.git`, or that do not resolve, are
+  removed.
+- The posting script refuses text that holds a secret in a known token format (exit 2). That
+  check is not proof that no secret gets posted. A review comment with a likely secret is
+  withheld and the rest is posted. Nothing is posted when the review body itself is refused,
+  when no comment is left, or when the rest is refused too. A reply with a likely secret is not
+  posted.
 
 ## Invoking a principle
 

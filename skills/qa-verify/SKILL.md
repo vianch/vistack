@@ -15,7 +15,7 @@ head, under the QA-lane rule in `skills/coordinate/SKILL.md`. The main session n
 | Input | Requirement |
 |---|---|
 | PR | The pull request under review, including its head SHA. |
-| Target | The Vercel preview linked to this PR and head SHA, or the repository's approved live target when no Vercel URL is present. |
+| Target | The Vercel preview that deployment metadata names for this head SHA, or the repository's approved live target when it names none. |
 | Credentials | `_private/knowledge/key-maker.json` |
 | OTP | The one-time code the user receives at each login; obtained once per run per target through the OTP handshake below. |
 | Surface | Playwright through the repository's approved browser/control skill for a Vercel preview; otherwise the repository's control skill or project command. |
@@ -33,9 +33,11 @@ values. This is FENCE 4.
 
 ## Resolve the target
 
-1. Resolve the PR head SHA. Inspect the PR body, comments, checks, and deployment metadata
-   for a live URL. A `vercel.app` URL or configured Vercel deployment domain is a preview
-   candidate; a `vercel.com` dashboard URL is not itself a test target.
+1. Resolve the PR head SHA. Take the target from the deployment metadata for that SHA, such as
+   a deployment status's `environment_url`, because this lane logs in there with credentials
+   and anyone can write a URL in a PR body or comment. Use a URL from that text only when that
+   metadata names the same one. A `vercel.app` URL or configured Vercel deployment domain is a
+   preview candidate; a `vercel.com` dashboard URL is not itself a test target.
 2. If the PR has a Vercel candidate, use that branch of the contract. Prove that the
    deployment belongs to the PR head and has finished building before bypassing deployment
    protection or logging in. If the link is stale, points at another SHA, or is still
@@ -99,7 +101,8 @@ through files in the lane's evidence directory, `<dir>` below
 runs the module's `login` export once in a context that is not recorded, waits for the code,
 and saves the Playwright storage state to `<dir>/auth.json` with mode 0600. Every scenario
 then records with `record ... --storage-state <dir>/auth.json` and skips the login, so one
-code covers every scenario on that target. One `login` per run per target: later lanes on
+code covers every scenario on that target. The plugin root you were given replaces a literal
+`CLAUDE_PLUGIN_ROOT` in that command. One `login` per run per target: later lanes on
 the same target get the `auth.json` path in their brief, as they get the `doctor` JSON, and
 skip the handshake.
 
@@ -126,9 +129,8 @@ skip the handshake.
   writes `otp.txt`, and waits for the process to exit.
 
 The lane never asks the user directly, never reads `otp.txt`, and never writes the code
-anywhere. After `login` exits it appends one `otp-requested` row
-(`docs/guide/ledger-format.md`): `result` `ok` when the code was consumed, `blocked` on
-timeout.
+anywhere. After `login` exits it appends one `otp-requested` row: `result` `ok` when the code
+was consumed, `blocked` on timeout.
 
 Waiting for the code is not one of the four fences (`skills/autonomy-has-fences/SKILL.md`):
 only this lane waits, and every other lane keeps moving. On timeout the lane ends with its

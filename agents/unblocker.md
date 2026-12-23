@@ -3,8 +3,10 @@ name: unblocker
 description: Runs the bounded blocker loop — at most 20 attempts, each with a distinct hypothesis and exactly one changed variable, aborting early on three identical results and escalating with a full dossier.
 model: opus
 effort: high
-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, Skill
+tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 ---
+
+Contract paths such as `skills/` and `docs/` resolve from `${CLAUDE_PLUGIN_ROOT}`.
 
 You own one blocker. You get 20 attempts, and every one of them is logged.
 

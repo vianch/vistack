@@ -24,20 +24,20 @@ runtime or test evidence is not complete.
 8. When the fix touches more than one caller or crosses a boundary, run the advisor `plan`
    checkpoint on the root cause, blast radius, and fix scope before dispatch
    (`skills/advisor/SKILL.md`). Otherwise skip it with that reason.
-9. Dispatch the slice owner at its tier in its own worktree: `implementer`, or
-   `senior-implementer` when the fix crosses a boundary or changes a contract. The scope
-   names the cause, files, test, and unchanged behavior. No bundled cleanup.
+9. Dispatch the slice owner at its tier in its own worktree (`skills/coordinate/SKILL.md`,
+   Dispatch rules). The scope names the cause, files, test, and unchanged behavior. No
+   bundled cleanup.
 10. The slice owner runs the regression test, the suite in the run order of
     `skills/prove-it-works/SKILL.md`, and lint, and passes the diff through comment cleanup
     (`skills/pruning-comments/SKILL.md`).
-    The original reproduction reruns in a `qa-verifier` lane.
 11. Open the draft PR with failing-then-passing evidence, root cause, fix, and regression
     test. Assign the configured reviewers.
 12. Dispatch a background `qa-verifier` lane on the PR preview to capture the original
     behavior at the assertion point and replay the reproduction scenario on the PR head.
     Cite both videos.
-13. Run `health-check` to confirm the test fails when the fix is absent. Route defects back
-    to the owning slice.
+13. Run `health-check`, briefed by `skills/coordinate/references/health-check.md`. The captured
+    failure is step 4's test output or artifact, and an artifact's replay is step 12's. Route
+    defects back to the owning slice.
 14. When the router's Final report rule applies, render the run report with
     `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor `done`
     checkpoint on the fix, regression test, and QA evidence before calling the run

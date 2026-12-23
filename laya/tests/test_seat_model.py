@@ -5,10 +5,13 @@ import json
 import unittest
 from pathlib import Path
 
+from laya.answers import model_draft
 from laya.engine import DecisionEngine
+from laya.gates import safe_model_draft
 from laya.policy import PolicyDraft
 from laya.schema import ACTIONS_BY_TYPE, DecisionContext
 from laya.seat_model import PAIRS, SEATS, STRUCTURAL_SIGNALS_FOR_ADVISOR, is_fable, switch_lines
+from laya.tests.support import Answering, engine_with
 
 SCENARIOS = Path(__file__).resolve().parents[2] / "examples" / "laya" / "scenarios.jsonl"
 UNAVAILABLE = (
@@ -43,19 +46,8 @@ def answer(context):
     return result.action, result.outputs["switch"]
 
 
-def fake_model(answers, calls=None):
-    class FakeBackend:
-        def predict(self, state, questions):
-            if calls is not None:
-                calls.append(questions)
-            return {"answers": answers}
-
-    return FakeBackend()
-
-
-def refined(context, answers, calls=None, **options):
-    engine = DecisionEngine(backend="ollama", ollama_model="clef-flash", jev=False, cloudflare=False, fallback="none", history_path=None, **options)
-    engine._backend = fake_model(answers, calls)
+def refined(context, answers, **options):
+    engine = engine_with(Answering(answers), jev=False, cloudflare=False, fallback="none", history_path=None, **options)
     return engine, engine.decide(context)
 
 
@@ -258,11 +250,9 @@ class EngineContractTests(unittest.TestCase):
         self.assertEqual((result.action, result.fork, result.confidence, result.outputs["switch"]), ("opus", "sharp", 1.0, []))
 
     def test_every_seat_draft_is_sharp_under_the_highest_threshold(self):
-        calls = []
         for _, context, _, _ in SeatTransitionTests.TRANSITIONS:
-            _, result = refined(context, {"seat": {"type": "choice", "choice": "opus", "confidence": 0.99}}, calls, min_confidence=1.0)
-            self.assertEqual((result.fork, result.backend), ("sharp", "deterministic"))
-        self.assertEqual(calls, [])
+            engine, result = refined(context, {"seat": {"type": "choice", "choice": "opus", "confidence": 0.99}}, min_confidence=1.0)
+            self.assertEqual((result.fork, result.backend, engine._backend.calls), ("sharp", "deterministic", 0))
 
     def test_a_model_opinion_is_recorded_but_never_moves_a_seat(self):
         _, result = refined(seat_context("opus", "plan"), {"seat": {"type": "choice", "choice": "fable", "confidence": 0.99}}, consult="always")
@@ -271,23 +261,20 @@ class EngineContractTests(unittest.TestCase):
         self.assertFalse(result.outputs["model_opinion"]["agrees"])
 
     def test_a_model_pick_is_recorded_under_its_own_key_and_never_rewrites_the_switch(self):
-        engine, _ = refined(seat_context("opus", "plan"), {})
         context = DecisionContext.from_dict(seat_context("opus", "plan", crosses_boundary=True, changes_data_shape=True))
         baseline = decide(seat_context("opus", "plan", crosses_boundary=True, changes_data_shape=True))
         policy = PolicyDraft(baseline.action, baseline.confidence, baseline.rationale, (), (), (), (), baseline.outputs, {})
-        draft, error = engine._model_draft(context, {"answers": {"seat": {"choice": "fable", "confidence": 0.99}}}, policy, "fake")
+        draft, error = model_draft(context, {"answers": {"seat": {"choice": "fable", "confidence": 0.99}}}, policy, "fake")
         self.assertIsNone(error)
         self.assertEqual((draft.action, draft.outputs["model_seat"], draft.outputs["switch"]), ("fable", "fable", list(TO_ADVISOR)))
-        self.assertEqual(engine._model_draft(context, {"answers": {"seat": {"choice": "sonnet"}}}, policy, "fake"), (None, "invalid typed seat-model answer"))
+        self.assertEqual(model_draft(context, {"answers": {"seat": {"choice": "sonnet"}}}, policy, "fake"), (None, "invalid typed seat-model answer"))
 
     def test_the_gate_rejects_any_model_answer_that_differs_from_the_policy(self):
-        engine, _ = refined(seat_context("opus", "plan"), {})
         context = DecisionContext.from_dict(seat_context("opus", "plan", crosses_boundary=True, changes_data_shape=True))
         policy = PolicyDraft("fable-advisor", 1.0, "", (), (), (), (), {}, {})
         for action in SEATS:
-            safe, reason = engine._safe_model_draft(context, policy, PolicyDraft(action, 0.99, "", (), (), (), (), {}, {}), 0.5)
-            self.assertEqual(safe, action == "fable-advisor", action)
-            self.assertEqual(reason is None, safe)
+            reason = safe_model_draft(context, policy, PolicyDraft(action, 0.99, "", (), (), (), (), {}, {}), 0.5)
+            self.assertEqual(reason is None, action == "fable-advisor", action)
 
     def test_the_question_offers_the_three_seats(self):
         from laya.questions import questions_for

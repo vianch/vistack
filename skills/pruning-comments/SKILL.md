@@ -76,7 +76,8 @@ spends reviewer attention and blame history on nothing.
 
 1. List the comments the diff added, from the consuming repository:
    `node "${CLAUDE_PLUGIN_ROOT}/skills/pruning-comments/scripts/comments.mjs"`. The path
-   resolves from the plugin root (on Codex, Grok, and OpenCode, the installed plugin path).
+   resolves from the plugin root you were given, which replaces a literal
+   `CLAUDE_PLUGIN_ROOT` (on Codex, Grok, and OpenCode, the installed plugin path).
    It diffs the working tree and untracked files against the merge base with the base
    branch. Pass `--base <ref>` when the base is not `origin/HEAD`, or `--diff <file>` for a
    saved PR diff. Each item is `prune`, `jsdoc`, or `directive`. Exit codes: `0` nothing to

@@ -80,17 +80,18 @@ export type DeckAgent = {
   leftHow?: 'fired' | 'reloaded'
 }
 
-export type DeckMonitorKind = 'monitor' | 'shell' | 'agent' | 'workflow' | 'wakeup' | 'cron' | 'run-monitor' | 'other'
+export type DeckMonitorKind = 'monitor' | 'shell' | 'agent' | 'workflow' | 'wakeup' | 'cron' | 'run-monitor'
 
 // running: executing now. active: armed, waiting for its next fire. stopped: ended by Stop.
 // canceled: removed by Cancel before it fired. killed: ended by the engine or a signal, not by
 // Stop. dead: vanished with no end report, or exited with an error. done: finished on its own.
 export type DeckMonitorStatus = 'running' | 'active' | 'stopped' | 'canceled' | 'killed' | 'dead' | 'done'
 
-export type DeckMonitorSource = 'tool' | 'stop-snapshot' | 'state-file' | 'agent-list'
+export type DeckMonitorSource = 'tool' | 'cron-list' | 'state-file'
 
-// report: the engine said it ended. absence: a complete snapshot stopped listing it. clock: its
-// fire time or deadline passed. deck: the deck's own Stop or Cancel.
+// report: the engine said it ended. absence: its source stopped listing it, or no end report came
+// after its deadline. clock: its fire time, or a recurring cron's life, passed. deck: the deck's own
+// Stop or Cancel.
 export type DeckMonitorEnd = 'report' | 'absence' | 'clock' | 'deck'
 
 // How to start the same work again, recorded when it started.
@@ -118,8 +119,6 @@ export type DeckMonitor = {
   startedAt: number
   endedAt?: number
   endedBy?: DeckMonitorEnd
-  // When a complete snapshot first left this open row out; it ends once the grace has passed.
-  absentSince?: number
   nextAt?: number
   deadlineAt?: number
   source: DeckMonitorSource
@@ -134,21 +133,6 @@ export type DeckMonitor = {
   // the loop that started it.
   ownerAgentId?: string
 }
-
-// The Stop and SubagentStop hooks' `background_tasks` and `session_crons` entries.
-export type TaskSummary = {
-  id: string
-  type: string
-  status: string
-  description: string
-  command?: string
-  agent_type?: string
-  server?: string
-  tool?: string
-  name?: string
-}
-
-export type CronSummary = { id: string; schedule: string; recurring: boolean; prompt: string }
 
 // A CronList result's `jobs` entry.
 export type CronJob = { id: string; cron: string; humanSchedule?: string; prompt: string; recurring?: boolean }
@@ -264,8 +248,9 @@ export type DeckForkType = { type: string; forks: number; sharp: number; meanCon
 // counts the rows the policy fallback answered; `lastAction` is the newest row's.
 export type DeckTypeTally = { forks: number; confidenceSum: number; fallbacks: number; lastAction?: string }
 
-// `hasHistory` is false when the file could not be read: absent, or past the 4 MiB read limit.
-export type DeckHistoryTally = { hasHistory: boolean; byType: Record<string, DeckTypeTally> }
+// `hasHistory` is false when the file could not be read: absent, or past the 4 MiB read limit, when
+// `tooLargeBytes` is its size.
+export type DeckHistoryTally = { hasHistory: boolean; byType: Record<string, DeckTypeTally>; tooLargeBytes?: number }
 
 // The repo's working tree, read inside the realm only. Paths are relative to the repo root.
 export type DeckGitFile = {

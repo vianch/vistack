@@ -57,7 +57,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--interval", type=int, default=60, help="seconds between polls")
     parser.add_argument("--timeout", type=int, default=0, help="overall deadline in seconds; 0 disables it")
     parser.add_argument("--max-query-errors", type=int, default=5, help="consecutive query failures before exit 7")
-    parser.add_argument("--status-only", action="store_true", help="read once, print, and exit 0")
+    parser.add_argument("--status-only", action="store_true", help="read once and print; exit 0, or 7 if the read fails")
     return parser
 
 
@@ -89,30 +89,35 @@ def main(
     started = clock()
     failures = 0
     last_seen: tuple[str, str] | None = None
+    verdicts: list[Verdict] = []
     while True:
         try:
             verdicts = [classify(read(number)) for number in args.pr]
         except QueryError as exc:
             failures += 1
             out.write(json.dumps({"event": "query-error", "error": str(exc), "failures": failures}) + "\n")
-            if failures >= args.max_query_errors:
+            if args.status_only or failures >= args.max_query_errors:
                 return EXIT_QUERY_FAILURE
-            sleep(backoff(args.interval, failures))
-            continue
-        failures = 0
-        overall = combine(verdicts)
-        if args.status_only:
-            _emit(out, "verdict", overall, verdicts)
-            return 0
-        if overall.terminal:
-            _emit(out, "verdict", overall, verdicts)
-            return overall.exit_code
-        seen = (overall.kind, overall.reason)
-        if seen != last_seen:
-            _emit(out, "progress", overall, verdicts)
-            last_seen = seen
-        if args.timeout and clock() - started >= args.timeout:
-            timed_out = Verdict(0, "timeout", f"no terminal verdict within {args.timeout}s", EXIT_TIMEOUT)
-            _emit(out, "verdict", timed_out, verdicts)
-            return EXIT_TIMEOUT
-        sleep(args.interval)
+            pause = backoff(args.interval, failures)
+        else:
+            failures = 0
+            overall = combine(verdicts)
+            if args.status_only:
+                _emit(out, "verdict", overall, verdicts)
+                return 0
+            if overall.terminal:
+                _emit(out, "verdict", overall, verdicts)
+                return overall.exit_code
+            seen = (overall.kind, overall.reason)
+            if seen != last_seen:
+                _emit(out, "progress", overall, verdicts)
+                last_seen = seen
+            pause = args.interval
+        if args.timeout:
+            time_left = args.timeout - (clock() - started)
+            if time_left <= 0:
+                timed_out = Verdict(0, "timeout", f"no terminal verdict within {args.timeout}s", EXIT_TIMEOUT)
+                _emit(out, "verdict", timed_out, verdicts)
+                return EXIT_TIMEOUT
+            pause = min(pause, time_left)
+        sleep(pause)

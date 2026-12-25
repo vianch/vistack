@@ -95,7 +95,9 @@ If retries run out, stop and report the attempts and their results.
 ```
 
 The [overnight playbook](../../skills/vistack/playbooks/overnight.md) records
-permissions, the stopping condition and how the host will wake the monitor.
+permissions, the stopping condition and how the host will wake the monitor. The permissions
+include marking PRs ready and replying to review threads unless the request
+[holds that back](overnight.md#the-overnight-handoff).
 Check that the monitor is alive before leaving. The [morning audit](overnight.md#the-morning-audit)
 uses the ledger to tell you what advanced and what the run discarded.
 
@@ -147,6 +149,7 @@ set of required checks.
 > **Next.** Refresh the stack links after the reset, check outstanding CI results
 > and attach the screenshots to the QA report.
 
-The example grants specific branch and PR actions. The
+The example grants specific branch and PR actions, and keeps the PRs as drafts because it
+says so. Without that line the run would carry them on to ready to merge. The
 [merge boundary](../../skills/vistack/SKILL.md#merge-boundary) leaves approval and
 merging to the human reviewer.

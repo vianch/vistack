@@ -58,8 +58,9 @@ The shared router therefore adapts the same playbooks to the current Codex threa
   provides one. If it does not, the run still writes resumable state but must not claim that
   work continued after the thread ended.
 
-The workflow still requires a checkable finish condition, keeps the four fences, uses one
-concern per draft PR, and stops at merge-ready. It never merges.
+The workflow still requires a checkable finish condition, keeps the four fences, and uses one
+concern per PR. Each PR opens as a draft and is carried to ready to merge
+(`skills/pr-to-merge/SKILL.md`). It never merges.
 
 The four names are equivalent. The aliases are thin shims that delegate to
 `skills/vistack/SKILL.md`; they do not create separate Codex workflows.
@@ -98,9 +99,11 @@ under the state root. Never root a lane at the PR checkout, `<dir>/repo`: it hol
 author's files. Add `--skip-git-repo-check` when `<dir>` is outside a Git checkout.
 Codex does not load `agents/`, so the filled brief
 (`skills/review-pr/references/reviewer-brief.md`) carries the reviewer role, the stack
-checklist, and the voice path. The reviewer drafts findings and never posts. The thread
-gathers the PR, diff, and checkout before any lane starts, because network access inside a
-read-only lane is unverified. After every lane exits, the thread posts one COMMENT review
+checklist, and the voice path. The reviewer drafts findings and never posts. Network access
+inside a read-only lane is unverified, so before any lane starts the thread gathers the PR,
+diff, checkout, review policy (`policy.md`) and check results (`checks.json`). For a PR
+reviewed before, it also gathers what changed since (`since.diff`) and the earlier findings
+(`earlier-findings.json`). After every lane exits, the thread posts one COMMENT review
 through `skills/review-pr/scripts/post-review.mjs` (`post`, with the installed plugin path).
 
 ## Update

@@ -52,6 +52,9 @@ match the artifact. The failures worth catching:
 
 - A criterion marked met with no hunk behind it.
 - A pass with no screenshot, or a screenshot that does not show the asserted state.
+- A QA row whose `head` is older than the PR head. Read the diff between the two: the row
+  stands only when After a late push in `skills/pr-to-merge/SKILL.md` lets it, and is a defect
+  otherwise.
 - A video reference that does not match its manifest: run
   `node "${CLAUDE_PLUGIN_ROOT}/skills/qa-video/scripts/qa-video.mjs" check --manifest <path>`
   (read-only). Then confirm the row's `@ start-end` lies inside a manifest step of the same
@@ -63,10 +66,11 @@ match the artifact. The failures worth catching:
 - A fix proved only by its author. Read the captured failure: the same test or scenario, run
   without the fix, failing for the reason the root cause predicts. For a test, confirm the
   worktree is clean and at the reviewed head, and rerun the command yourself. For a runtime
-  artifact, open the replay and confirm it ran on the reviewed head and ends in the correct
-  behavior. Never take the pass from the owner's report. Another reason, or a rerun or replay
-  that fails or cannot run, is a defect. An input the brief left out is not a defect: name it as
-  an open question for the coordinator, and do not pass the fix without it.
+  artifact, open the replay and confirm it ran on the reviewed head, or on an older one that
+  After a late push lets stand, and ends in the correct behavior. Never take the pass from the
+  owner's report. Another reason, or a rerun or replay that fails or cannot run, is a defect.
+  An input the brief left out is not a defect: name it as an open question for the coordinator,
+  and do not pass the fix without it.
 - A hunk outside the slice's declared file list.
 - A failure labeled pre-existing or flaky without the base-branch run or same-SHA rerun that
   `skills/prove-it-works/SKILL.md` requires.

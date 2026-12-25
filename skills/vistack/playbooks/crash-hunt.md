@@ -92,6 +92,6 @@ app or the disposable database running.
     `<worktree-root>/crash-hunt-<run-id>`. Report the config and boot state, the requests sent,
     the proven crashes with their signatures, each marked new, regression, or in flight, the
     pick and why, the PR or why none was opened, what blocked, and the teardown and worktree
-    removal confirmed. Refresh the run report, or render it
-    with `skills/html-report/SKILL.md` when the run reached this step early, and give its path.
-    Update state and ledger. Stop at merge-ready; the PR stays a draft.
+    removal confirmed. Refresh the run report, or render it with `skills/html-report/SKILL.md`
+    when the run reached this step early, and give its path. Update state and ledger. The PR
+    stays a draft (`skills/vistack/SKILL.md`, Merge boundary).

@@ -31,5 +31,6 @@ product. A broken skill can silently disable the process it describes.
 9. Run `unslop` over the final prose. Read the final diff as a fresh agent. Remove
    instructions that do not change a decision. Record the decisions and validation output in
    the ledger.
-10. Open a draft PR through `pr-stack`. Keep the version bump separate when the repository's
-    release rules require one.
+10. Open a draft PR through `pr-stack`, which carries it through the gates in
+    `skills/pr-to-merge/SKILL.md`. Keep the version bump separate when the repository's release
+    rules require one.

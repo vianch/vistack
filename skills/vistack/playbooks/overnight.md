@@ -1,9 +1,9 @@
 # Playbook: overnight
 
 **Match when the user is stepping away and wants a run to continue.** This is the viStack
-version of an autonomous run. It drives one task or a clearly bounded queue to
-merge-ready drafts, records every decision, and stops at a real fence or the finish
-predicate. It never merges.
+version of an autonomous run. It carries one task or a clearly bounded queue to PRs that are
+ready to merge, records every decision, and stops at a real fence or the finish predicate. It
+never merges.
 
 ## Steps
 
@@ -42,25 +42,28 @@ predicate. It never merges.
     text returns, run the advisor `repeat` checkpoint before the next hypothesis.
 12. Reconcile state before every resume or monitor pass. If state, branches, worktrees,
     PRs, comments, or live owners disagree, record each divergence before taking action.
-13. Raise each finished slice as a draft PR immediately. Keep each PR to one concern and
-    at most 500 changed lines excluding lockfiles and generated files. Dispatch QA to a
-    background `qa-verifier` lane, then run the adversarial health check once it completes,
-    before calling it merge-ready.
-14. Keep the finish predicate fixed. A plateau changes the approach, not the target. Stop
-    only when the predicate is met or a fence is reached.
+13. Raise each finished slice as a draft PR immediately. Keep each PR to one concern and at
+    most 500 changed lines excluding lockfiles and generated files. Dispatch QA to a background
+    `qa-verifier` lane, then run the adversarial health check once it completes, before it goes
+    ready for review.
+14. Keep the finish predicate fixed. A plateau changes the approach, not the target. Stop only
+    when the predicate is met or every slice is at an end (`skills/coordinate/SKILL.md`, Exit).
 15. When the router's Final report rule applies, render the run report with
     `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor `done`
-    checkpoint on the PR set, evidence, and final predicate result before calling the run
-    merge-ready (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does
-    not apply.
-16. Stop the monitor and record the terminal state. For a fence, include the full dossier.
-    For success, include the PRs, evidence, discarded attempts, and the final predicate
-    result. Refresh the run report if one was rendered, and give its path or link.
-17. Run the morning audit from the ledger. Check that every row maps to a real action, every
-    evidence pointer resolves, and every important pivot or abandoned approach is recorded.
+    checkpoint on the PR set, evidence, and final predicate result before any PR goes ready for
+    review (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does not
+    apply.
+16. Carry each PR through the gates in `skills/pr-to-merge/SKILL.md`, parent first, until it is
+    at an end (`skills/coordinate/SKILL.md`, Exit), with each gate's head SHA in `review`.
+17. While a PR waits on a person, report it, wait by that skill, and return to step 16 when
+    they act. At an end, stop the monitor and record the terminal state, with the full dossier
+    for a fence, or the PRs, evidence, discarded attempts, and final predicate result. Refresh
+    the run report if one was rendered, and give its path or link.
+18. Run the morning audit from the ledger, even while a PR waits: every row maps to a real
+    action, every evidence pointer resolves, and every important pivot or abandoned approach is
+    recorded.
 
 ## Finish condition
 
-Every required slice is merge-ready, or a fence has been recorded. Every PR remains a
-draft. No merge, deployment, data deletion, secret change, or other irreversible action is
-performed by this playbook.
+Every required slice is at an end (`skills/coordinate/SKILL.md`, Exit). This playbook performs
+no PR merge, deployment, data deletion, secret change, or other irreversible action.

@@ -14,8 +14,8 @@ column does not apply.
 | Researcher | `researcher` | opus · medium | pulls the docs |
 | Worker, mechanical | `implementer`, `design-implementer` | sonnet · high | repetitive edits, basic utils, unit tests |
 | Worker, complex | `senior-implementer` | opus · xhigh | data shapes, contracts, boundaries, hot paths |
-| DevOps | `devops` | opus · medium | CI failures a slice did not cause, pipelines, environments, dependency and health audits |
-| Judgment roles | `groomer`, `planner`, `pr-author`, `unblocker` | opus · high; `pr-author` medium | tickets, slices, PRs, blockers |
+| DevOps | `devops` | opus · medium | CI failures a slice did not cause, pipelines, environments, dependency and health audits, the read-only production check after a merge |
+| Judgment roles | `groomer`, `planner`, `pr-author`, `unblocker` | opus · high; `pr-author` medium | tickets, slices, PRs from draft to ready, blockers |
 | Crash hunting | `crash-hunter` | sonnet · high | boots the consuming repository's app on loopback against a disposable database, fuzzes it, and proves crashes and fixes by replay |
 | Verification | `qa-verifier`, `health-check` | sonnet · medium, haiku | QA evidence, adversarial audit |
 | Reporting | `report-writer` | sonnet · medium | renders one HTML page from state, ledger, diff, or a code map; never publishes |
@@ -36,7 +36,8 @@ What crosses levels:
 | Research | `researcher` |
 | Advice and consult | the advisor at its checkpoints; `reviewer` through `interrogate` or `architect` |
 | Development | `implementer`, `senior-implementer`, `design-implementer`, by tier |
-| Addressing review comments | the slice's tier owner, through the project's `address-ai-reviews` |
+| Carrying a PR from draft to ready to merge | each gate's owner in `skills/pr-to-merge/SKILL.md` |
+| Addressing review comments | the slice's tier owner, through the project's `address-ai-reviews`; `pr-author` posts the replies |
 | Answering comments that tag the operator on another author's PR | `mention-responder`, through `skills/review-watch/SKILL.md` |
 | Feedback | the role that owns the mistaken work, through the per-correction pass in `skills/improve/SKILL.md` (Step 0); a repeated class goes to `/vistack:improve` |
 | Fuzzing a local app, and replaying a crash or a fix's proof | `crash-hunter` |

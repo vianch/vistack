@@ -74,10 +74,11 @@ are in `skills/maintenance/references/triggers.md`.
 12. This run is unattended, so the router's Final report rule applies. Render the run report
     with `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor
     `done` checkpoint on the PR, the proof output, and the QA and health-check results, or on
-    the ranked table when no PR opened, before calling the run merge-ready
+    the ranked table when no PR opened, before reporting the run done
     (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does not apply.
 13. Report the pick and why it won, the ranked table, the PR link or why none opened, the
     exclusions applied, and the runner-ups for the next run; a fence reports here with its
     dossier. In a headless run, apply the headless-run rule in `skills/maintenance/SKILL.md`
-    before this message. Render or refresh the run report and give its path or link. Stop at
-    merge-ready and never merge. Every exit path ends at this step.
+    before this message. Render or refresh the run report and give its path or link. The PR
+    stays a draft (`skills/vistack/SKILL.md`, Merge boundary). Every exit path ends at this
+    step.

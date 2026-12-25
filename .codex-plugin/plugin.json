@@ -1,7 +1,7 @@
 {
   "name": "vistack",
-  "version": "0.41.0",
-  "description": "Route engineering work through explicit playbooks, evidence gates, unattended runs, and merge-ready draft PRs in Codex or Claude Code. The canonical skill is vistack; run, orchestrator, and coordinator are equivalent aliases.",
+  "version": "0.42.0",
+  "description": "Route engineering work through explicit playbooks, evidence gates, unattended runs, and PRs carried to ready to merge in Codex or Claude Code. The canonical skill is vistack; run, orchestrator, and coordinator are equivalent aliases.",
   "author": {
     "name": "Victor",
     "url": "https://github.com/vianch"
@@ -26,7 +26,7 @@
   "interface": {
     "displayName": "viStack",
     "shortDescription": "Evidence-driven engineering workflows",
-    "longDescription": "Route a bug, feature, refactor, investigation, design task, queue, or overnight run through a checkable playbook in Codex or Claude Code. The workflow keeps run state resumable and stops at merge-ready draft PRs without merging.",
+    "longDescription": "Route a bug, feature, refactor, investigation, design task, queue, or overnight run through a checkable playbook in Codex or Claude Code. The workflow keeps run state resumable and carries PRs to ready to merge without merging.",
     "developerName": "Victor",
     "category": "Developer Tools",
     "capabilities": [

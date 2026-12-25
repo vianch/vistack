@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-labelledby="title desc">
   <title id="title">viStack</title>
-  <desc id="desc">From ticket to draft PR. A branch enters a stack of three layers and exits at a check mark.</desc>
+  <desc id="desc">From ticket to ready PR. A branch enters a stack of three layers and exits at a check mark.</desc>
   <style>
     @media (prefers-reduced-motion: no-preference) {
       .signal { animation: route 4.8s ease-in-out both }
@@ -86,7 +86,7 @@
     </g>
     <g font-family="system-ui, sans-serif">
       <text x="62" y="184" font-size="127" font-weight="700" letter-spacing="-2.5" fill="#f7fbff">vi<tspan fill="url(#ink)">Stack</tspan></text>
-      <text x="69" y="246" font-size="39" font-weight="450" letter-spacing="-.4" fill="#dbe6ff">From ticket to draft PR</text>
+      <text x="69" y="246" font-size="39" font-weight="450" letter-spacing="-.4" fill="#dbe6ff">From ticket to ready PR</text>
     </g>
   </g>
 </svg>

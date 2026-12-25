@@ -60,7 +60,10 @@ newest 40 ledger entries and the total count. Unchanged ledgers reuse their cach
 Concurrent requests share one refresh. Every 15 seconds at most, one GitHub query reads
 the latest 30 PRs with up to 100 threads each. A longer thread list shows as unavailable.
 The dashboard is a summary. For readiness, `python3 scripts/watch-pr.py --pr 42 --status-only`
-follows all review pages and prints a verdict. Inspect that verdict even on exit 0.
+follows all review pages and prints a verdict. Inspect that verdict even on exit 0. Where the
+project has an approval check or a final-review check, pass `--approval-check <name>` and
+`--final-review-check <name>` ([project setup](project-setup.md)), or an unmet one reads as
+failing CI.
 If GitHub is unavailable the rest of the page still works.
 
 To use a known workflow graph or an offline PR fixture explicitly:
@@ -114,7 +117,7 @@ The PR fixture accepts either an array or this shape:
 
 ## What the page shows
 
-- Run pulse and phase pipeline from intake through merge-ready
+- Run pulse and phase pipeline from intake through `merge-ready`
 - Coordinator monitor status and every dispatched agent lane
 - Active skill/playbook chips and the architecture columns from `flows.json`
 - PR state, branch, update time, addressed review threads, and open threads

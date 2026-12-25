@@ -19,9 +19,9 @@ selects one playbook and copies its steps in order. Each link opens the checklis
 | [`perf-issue`](../../skills/vistack/playbooks/perf-issue.md) | Measure a bottleneck and verify one fix. |
 | [`prototype`](../../skills/vistack/playbooks/prototype.md) | Run a throwaway experiment to settle a question. |
 | [`multi-phase-plan`](../../skills/vistack/playbooks/multi-phase-plan.md) | Plan a large change that spans several phases. |
-| [`pr-stack`](../../skills/vistack/playbooks/pr-stack.md) | Turn an existing branch into one draft or a stack. |
+| [`pr-stack`](../../skills/vistack/playbooks/pr-stack.md) | Carry your finished branch or open PR to ready to merge, as one PR or a stack. |
 | [`qa-verification`](../../skills/vistack/playbooks/qa-verification.md) | Check a PR against its own preview or approved QA environment. |
-| [`autopilot-stack`](../../skills/vistack/playbooks/autopilot-stack.md) | Take one groomed ticket to merge-ready drafts. |
+| [`autopilot-stack`](../../skills/vistack/playbooks/autopilot-stack.md) | Take one groomed ticket to PRs that are ready to merge. |
 | [`autopilot-full`](../../skills/vistack/playbooks/autopilot-full.md) | Process a queue of independent PRs, with one owner per item. |
 | [`overnight`](../../skills/vistack/playbooks/overnight.md) | Hand off a task or bounded queue with explicit permissions and a stopping rule. |
 | [`maintenance`](../../skills/vistack/playbooks/maintenance.md) | Choose one change that reduces the risk of a production incident. |
@@ -58,7 +58,7 @@ for what each role passes to the next.
 | [`unblocker`](../../agents/unblocker.md) | Tests hypotheses and records the attempts. |
 | [`devops`](../../agents/devops.md) | Investigates pipelines, environments and CI failures outside the change. |
 | [`crash-hunter`](../../agents/crash-hunter.md) | Reproduces crashes in a disposable local environment. |
-| [`pr-author`](../../agents/pr-author.md) | Opens drafts, arranges the stack and requests reviewers. |
+| [`pr-author`](../../agents/pr-author.md) | Opens drafts, arranges the stack, marks PRs ready, requests reviewers and answers review threads. |
 | [`qa-verifier`](../../agents/qa-verifier.md) | Runs scenarios on the target and captures evidence. |
 | [`health-check`](../../agents/health-check.md) | Checks the diff and evidence against each acceptance criterion. |
 | [`advisor`](../../agents/advisor.md) | Reviews a large plan, a repeated error or the conclusion of a long run. |
@@ -96,6 +96,7 @@ that step directly, for example `/vistack:handoff` or `$vistack:handoff`.
 | [`qa-verify`](../../skills/qa-verify/SKILL.md) | Map each QA scenario to the changed code. |
 | [`qa-video`](../../skills/qa-video/SKILL.md) | Record browser scenarios with chapters and screenshots. |
 | [`swarm`](../../skills/swarm/SKILL.md) | Run independent verification in parallel. |
+| [`pr-to-merge`](../../skills/pr-to-merge/SKILL.md) | Carry your own PR from draft to ready to merge, or through one gate of it. |
 | [`interrogate`](../../skills/interrogate/SKILL.md) | Ask independent reviewers to challenge your own change. |
 | [`review-pr`](../../skills/review-pr/SKILL.md) | Review another author's work, with posting, pending and private feedback modes. |
 | [`review-watch`](../../skills/review-watch/SKILL.md) | Monitor review requests and mentions. Enabling it authorizes posting. |

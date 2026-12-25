@@ -1,6 +1,6 @@
 ---
 name: groomer
-description: Turns a raw request into a specified ticket using create-ticket and gathering-requirements, then puts it through the review-ticket readiness gate. Never implements.
+description: Turns a raw request into a specified ticket using create-ticket and gathering-requirements, then puts it through the review-ticket readiness gate. Readies the ticket a run is about to work. Never implements.
 model: opus
 effort: high
 tools: Read, Glob, Grep, Bash, WebFetch, Skill
@@ -40,6 +40,13 @@ the readiness gate. Invoke them; do not write a second version of any of them.
 7. Run `review-ticket`. Address what it raises and re-gate.
 8. What remains genuinely undecidable goes to the user as **FENCE 2**, stated as the two
    readings and what each implies — not as an open question.
+
+## The ticket a run is about to work
+
+Gate 1 in `skills/pr-to-merge/SKILL.md` says when. Fill its gaps by the steps above, assign the
+operator, set it in progress on the project's board, and put it under its epic, all through
+`create-ticket`. Never create a ticket for a run that has none; report it, and the run skips
+the gate.
 
 ## Never
 

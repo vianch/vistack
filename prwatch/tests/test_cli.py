@@ -5,6 +5,7 @@ import io
 import json
 import unittest
 
+from prwatch import policy
 from prwatch.cli import backoff, main
 from prwatch.github import QueryError
 from prwatch.policy import Check
@@ -94,6 +95,43 @@ class WatchLoopTests(unittest.TestCase):
         )
         self.assertEqual((code, sleeps), (5, [60, 30]))
         self.assertEqual([item["number"] for item in events[-1]["prs"]], [12])
+
+    def test_named_gates_turn_a_red_check_into_review_progress(self):
+        red_gates = snapshot(checks=(Check("approvals", "fail"), Check("final review", "fail")))
+        approved = snapshot(checks=(Check("approvals", "pass"), Check("final review", "fail")))
+        gates = ["--approval-check", "approvals", "--final-review-check", "final review"]
+        code, events, sleeps = self.run_main(["--pr", "12", *gates], [red_gates, approved])
+        self.assertEqual((code, sleeps), (0, [60]))
+        self.assertEqual([event["overall"]["kind"] for event in events], ["awaiting-approval", "final-review-due"])
+
+        code, events, _ = self.run_main(["--pr", "12"], [red_gates])
+        self.assertEqual((code, events[-1]["overall"]["reason"]), (4, "failing checks"))
+
+    def test_a_new_reason_to_wait_is_reported_once(self):
+        computing = snapshot(checks=(Check("unit", "pending"),))
+        unapproved = snapshot(review_decision="REVIEW_REQUIRED")
+        _, events, _ = self.run_main(["--pr", "12"], [computing, unapproved, unapproved, snapshot()])
+        self.assertEqual(
+            [event["prs"][0]["reason"] for event in events],
+            [
+                "checks or mergeability still computing",
+                "approval outstanding",
+                "checks green and no approval outstanding",
+            ],
+        )
+
+    def test_a_clean_draft_ends_the_watch_with_its_own_kind(self):
+        code, events, sleeps = self.run_main(["--pr", "12"], [snapshot(is_draft=True)])
+        self.assertEqual((code, sleeps, events[-1]["overall"]["kind"]), (0, [], "draft-clean"))
+
+    def test_untrusted_logins_stay_inside_one_json_line(self):
+        login = 'eve"\n{"event": "verdict"}\u001b[2J'
+        out = io.StringIO()
+        stale = snapshot(approvals=(policy.Approval(login, "old"),))
+        main(["--pr", "12"], read=lambda number: stale, out=out)
+        self.assertEqual(len(out.getvalue().splitlines()), 1)
+        self.assertNotIn("\u001b", out.getvalue())
+        self.assertIn(login, json.loads(out.getvalue())["prs"][0]["details"][0])
 
     def test_bad_pr_argument_exits_64(self):
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):

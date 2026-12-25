@@ -43,10 +43,8 @@ The title and the four columns are exact:
 - `phase` is the slice's `phase` in the state file, word for word. A branch or PR that does not
   exist yet is `—`. Never blank, never invented.
 - No credentials, no screenshot contents, no file bodies.
-- External posts use the project's ordinary human voice and contain no automation attribution
-  or internal product, invocation, role, skill, model, or host name. This includes the issue
-  title, PR title, description, comments, review feedback, and QA results. A slice name is
-  public here, so it uses the project's words too.
+- The comment follows the External naming boundary in `skills/vistack/principles/index.md`. A
+  slice name is public here, so it uses the project's words too.
 
 ## Upsert mechanics
 

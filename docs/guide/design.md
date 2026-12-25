@@ -74,15 +74,19 @@ design and the best parts should be merged.
 regression.
 ```
 
-[`interrogate`](../../skills/interrogate/SKILL.md) sends the same diff, intent, rubric, and
-code-quality lens to several independent reviewers. The lead sorts every finding into
-`Act on`, `Consider`, `Noted`, and `Dismissed`, gives a reason for each dismissal, and applies
-nothing. Read the dismissals too: the lead is a pragmatic senior engineer, not an oracle, and
-you can overrule it.
+[`interrogate`](../../skills/interrogate/SKILL.md) sends the diff and the intent to two
+independent reviewers. One decides for itself what matters. The other also gets the rubric,
+the code-quality lens, and the `REVIEW.md` on the repository's default branch. A third joins
+for auth, money, a data migration, or concurrency, or when you ask. The lead sorts every
+finding into `Act on`, `Questions for a person`, `Consider`, `Noted`, and `Dismissed`, gives a
+reason for each dismissal, and applies nothing. `Act on` and an open question hold the merge;
+the rest does not. Read the dismissals too: the lead is a pragmatic senior engineer, not an
+oracle, and you can overrule it.
 
-The reviewers share one model family, so a finding several of them raise is strong signal,
-and silence is weak signal. An empty review does not prove the change works; the QA contract
-and the health check still decide that.
+The reviewers share one model family but not one brief, so a finding both raise is strong
+signal, and silence is weak signal. An empty review does not prove the change works; the QA
+contract and the health check still decide that. After a push, a new round reviews only what
+changed and how the earlier findings were handled.
 
 ## How much design does a task deserve?
 

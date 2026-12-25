@@ -27,7 +27,9 @@ home and check that the pointers still describe it.
 | The four fences | `skills/autonomy-has-fences/SKILL.md` |
 | Ranking a maintenance or crash candidate by production-incident risk, and the trigger vocabulary for picked versus named changes | `skills/maintenance/references/risk-rubric.md`, `skills/maintenance/references/triggers.md` |
 | Crash kinds, signatures, validity, the loopback guard, the pre-boot gate, and the crash-hunt config | `skills/crash-hunt/SKILL.md`, `skills/crash-hunt/references/crash.md` |
-| Merge boundary and run report | `skills/vistack/SKILL.md` (Merge boundary, Final report) |
+| Merge boundary, the PRs that stay drafts, and run report | `skills/vistack/SKILL.md` (Merge boundary, Final report) |
+| Draft to ready to merge: the grant, the gates, review gates that are not CI, comment rounds, late pushes, holds, and the project skill for each gate | `skills/pr-to-merge/SKILL.md` |
+| What blocks a PR in review | `skills/interrogate/references/lead-judgment.md` (What blocks) |
 | Script path resolution, host-specific roles and lane launch | `skills/vistack/references/host-adapters.md` |
 | Hierarchy (owner → coordinator → workers), what crosses levels, job owners | `skills/vistack/references/agent-tree.md` |
 | Delegation (the main session runs no work an owning role owns) and the tier rule | `skills/coordinate/SKILL.md` (Dispatch rules) |

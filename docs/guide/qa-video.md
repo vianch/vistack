@@ -7,6 +7,7 @@ timing. A video never turns a fail into a pass.
 
 | Row field | Comes from |
 |---|---|
+| head | the short SHA of the commit the row was tested on |
 | screenshot | `<scenario>-<step>.png`, captured at the end of the step |
 | video | `<scenario>.mp4 @ 00:04-00:09`, with times read from the scenario's manifest |
 | diff hunk | the `file:line` that made the scenario necessary |

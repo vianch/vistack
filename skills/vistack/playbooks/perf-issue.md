@@ -26,9 +26,12 @@ sustained search against a target uses `overnight` or a separately scoped queue.
 8. Record the baseline, post-fix value, delta, and artifact paths in the ledger and PR.
    The owner leaves a guardrail check that fails when the metric regresses past the new
    value (`skills/build-the-lever/SKILL.md`).
-9. Run `pr-stack` or the PR creation procedure. Keep the PR draft, scoped, and below 500
-   changed lines.
-10. Run the advisor `done` checkpoint on the baseline, post-fix artifact, and delta before
-    calling the run merge-ready (`skills/advisor/SKILL.md`). Resolve each gap it names or
-    record why it does not apply.
-11. Report the metric, baseline, result, delta, artifact, and any remaining hypothesis.
+9. Open one scoped draft PR below 500 changed lines through the project PR skill. Dispatch a
+   background `qa-verifier` lane on it (`skills/coordinate/SKILL.md`, QA lanes), then run
+   `health-check`, briefed by `skills/coordinate/references/health-check.md`.
+10. Run the advisor `done` checkpoint on the baseline, post-fix artifact, and delta before the
+    PR goes ready for review (`skills/advisor/SKILL.md`). Resolve each gap it names or record
+    why it does not apply.
+11. Carry the PR through the gates in `skills/pr-to-merge/SKILL.md` until it is at an end
+    (`skills/coordinate/SKILL.md`, Exit), with each gate's head SHA in `review`.
+12. Report the metric, baseline, result, delta, artifact, and any remaining hypothesis.

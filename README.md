@@ -2,13 +2,14 @@
 
 viStack is a workflow plugin for coding agents. Give it a ticket or describe a bug.
 It picks a playbook, assigns the work and checks the result against your acceptance
-criteria. You get **draft pull requests with tests and QA evidence**. You decide
+criteria. You get **pull requests with tests and QA evidence, carried to ready to
+merge**. Each opens as a draft and goes to reviewers once QA and CI pass. You decide
 whether to merge.
 
 [Install](#install) · [Try a request](#usage) · [How it works](#how-it-works) ·
 [Follow a run](#follow-a-run) · [Guides](#what-it-gives-you) · [Troubleshooting](#troubleshooting)
 
-**Version:** `0.41.0`
+**Version:** `0.42.0`
 
 ## Install
 
@@ -159,9 +160,13 @@ Keep existing search URLs working.
    is still in progress. Each draft gets verified against its own commit and preview.
    The [health check](agents/health-check.md) compares the evidence with the
    acceptance criteria and sends failures back to the owner.
-4. **Review the results.** The coordinator reports the drafts, evidence and unresolved
-   issues. Every unattended run and every run with multiple changes produces an
-   [HTML report](docs/guide/usage.md#reports-and-pages) under `<state-root>/reports/`.
+4. **Carry each PR to ready to merge.** When QA, CI and the audit pass, the PR is marked
+   ready and reviewers are requested. The run fixes and answers review threads, conversation
+   comments and review summaries, then waits for approvals ([gates](skills/pr-to-merge/SKILL.md#gates)).
+5. **Review the results.** The coordinator reports each PR as ready to merge or waiting on
+   a named person, with evidence and unresolved issues. Every unattended run and every run
+   with multiple changes produces an [HTML report](docs/guide/usage.md#reports-and-pages)
+   under `<state-root>/reports/`.
    **viStack never merges.**
 
 <a name="a-long-run-reported-at-a-phase-boundary"></a>
@@ -196,7 +201,9 @@ A new commit gets a separate evidence directory.
 
 Before handing off a ticket, check the base branch, reviewer team and
 [approved repositories](skills/keep-origins-in-realm/SKILL.md). Confirm the project has
-all three [prerequisites](docs/guide/project-setup.md).
+all three [prerequisites](docs/guide/project-setup.md). The same guide lists what
+[carrying a PR to merge](docs/guide/project-setup.md#carrying-a-pr-to-ready-to-merge) reads,
+such as the exact name of the approval check.
 
 - Lint and test commands that pass on the base branch.
 - A PR preview or an approved QA environment running the exact commit.
@@ -211,8 +218,11 @@ ImageMagick. Check that Git ignores the host's state and worktree directories.
 
 ### Limits
 
-Each draft covers [one concern and at most 500 changed lines](skills/one-concern-per-pr/SKILL.md),
-excluding lockfiles and generated files. Larger changes become a chain of drafts.
+Each PR covers [one concern and at most 500 changed lines](skills/one-concern-per-pr/SKILL.md)
+when it opens, excluding lockfiles and generated files. Larger changes become a chain of PRs.
+`maintenance`, `crash-hunt` and `improve` PRs stay drafts for you to judge. Only the first two
+kinds get reviewers. [Merging and approving](skills/vistack/SKILL.md#merge-boundary) stay with a
+person.
 For a one-line copy edit, planning and auditing can cost more than the edit itself.
 
 [Four conditions](skills/autonomy-has-fences/SKILL.md) pause an unattended run.
@@ -220,7 +230,8 @@ For a one-line copy edit, planning and auditing can cost more than the edit itse
 1. A blocker persists after retries.
 2. An ambiguous requirement affects acceptance criteria or a public contract.
 3. An action is irreversible.
-4. Credentials are missing, expired or about to enter a tracked file.
+4. Credentials are missing, expired or about to enter a tracked file, or a production key
+   would have to be created.
 
 ## Follow a run
 
@@ -289,9 +300,10 @@ requires a captured result before a check can pass.
 ### Specialist skills
 
 Browse [skills by task](docs/guide/catalog.md#specialist-skills) for design work, review,
-handoffs and repository maintenance. For another author's PR, ask for **feedback without
-posting** if you want to read the findings privately. A [review request](skills/review-pr/SKILL.md)
-posts a GitHub comment review by default.
+handoffs and repository maintenance. For your own branch or PR, ask to
+[take it to merge](docs/guide/usage.md#take-a-pr-to-merge). For another author's PR, ask for
+**feedback without posting** if you want to read the findings privately. A
+[review request](skills/review-pr/SKILL.md) posts a GitHub comment review by default.
 
 ### Local decision engine
 
@@ -320,6 +332,17 @@ and thread resolution stay with you. Use `/vistack:review-watch on` to start it,
 each session.
 
 ## Update guide
+
+**From 0.42.0, a run acts further under your GitHub account.** It marks its PRs ready,
+requests reviewers and replies on review threads and PR comments. `keep it a draft` and
+`ask before replying` turn that off. Runs already in flight keep the permissions they recorded,
+and a state file with none keeps its PRs as drafts. Merging and
+approving stay with a person.
+
+Before the first real run, read one PR that has an unresolved review thread, because the new
+review query has not run against a live repository. From your project, run
+`python3 /path/to/vistack/scripts/watch-pr.py --pr <n> --status-only` and check its verdict
+against the PR.
 
 After updating, run `decisions on` once with `--jev`, `--cloudflare` or `--ollama-url <url>` in
 each project whose switch file turns that tier on. A tier your own environment turns on, such as

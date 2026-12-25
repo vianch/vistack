@@ -30,8 +30,7 @@ runtime or test evidence is not complete.
 10. The slice owner runs the regression test, the suite in the run order of
     `skills/prove-it-works/SKILL.md`, and lint, and passes the diff through comment cleanup
     (`skills/pruning-comments/SKILL.md`).
-11. Open the draft PR with failing-then-passing evidence, root cause, fix, and regression
-    test. Assign the configured reviewers.
+11. Open the draft PR with failing-then-passing evidence, root cause, fix, and regression test.
 12. Dispatch a background `qa-verifier` lane on the PR preview to capture the original
     behavior at the assertion point and replay the reproduction scenario on the PR head.
     Cite both videos.
@@ -40,8 +39,9 @@ runtime or test evidence is not complete.
     defects back to the owning slice.
 14. When the router's Final report rule applies, render the run report with
     `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor `done`
-    checkpoint on the fix, regression test, and QA evidence before calling the run
-    merge-ready (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does
-    not apply.
-15. Update state, ledger, and session record. Stop at merge-ready. Refresh the run report if
-    one was rendered, and give its path or link.
+    checkpoint on the fix, regression test, and QA evidence before the PR goes ready for review
+    (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does not apply.
+15. Carry the PR through the gates in `skills/pr-to-merge/SKILL.md` until it is at an end
+    (`skills/coordinate/SKILL.md`, Exit), with each gate's head SHA in `review`.
+16. Update state, ledger, and session record, and report where the PR stands. Refresh the run
+    report if one was rendered, and give its path or link.

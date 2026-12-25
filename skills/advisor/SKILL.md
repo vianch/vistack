@@ -16,7 +16,7 @@ evidence.
 |---|---|---|
 | `plan` | A plan with more than one slice, a cross-boundary fix, or an unattended run is about to dispatch | Is this the right approach, and what is it blind to? |
 | `repeat` | The same error text returns after a change meant to fix it — the second identical result | Am I digging in the wrong place? |
-| `done` | A multi-step or unattended run is about to be reported done or merge-ready | What did I miss? |
+| `done` | A multi-step or unattended run is about to go ready for review, or be reported done, whichever comes first | What did I miss? |
 
 The `plan` consultation includes a blind-spot pass with three questions: what the plan
 relies on but never wrote down (the unknown knowns), what it has not considered (the unknown

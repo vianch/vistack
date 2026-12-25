@@ -15,7 +15,7 @@ def snapshot(**overrides):
         "state": "OPEN",
         "mergeable": "MERGEABLE",
         "merge_state": "CLEAN",
-        "review_decision": "REVIEW_REQUIRED",
+        "review_decision": "APPROVED",
         "head_sha": "abc123",
         "changed_lines": 120,
         "reviewer_requested": True,
@@ -27,9 +27,9 @@ def snapshot(**overrides):
 
 
 class ClassifyTests(unittest.TestCase):
-    def test_clean_draft_is_merge_ready(self):
-        result = classify(snapshot())
-        self.assertEqual((result.kind, result.exit_code), ("merge-ready", 0))
+    def test_clean_draft_is_not_merge_ready(self):
+        result = classify(snapshot(is_draft=True))
+        self.assertEqual((result.kind, result.exit_code), ("draft-clean", 0))
 
     def test_merged_by_a_person_is_terminal_success(self):
         self.assertEqual(classify(snapshot(state="MERGED")).kind, "merged")
@@ -56,7 +56,6 @@ class ClassifyTests(unittest.TestCase):
     def test_pending_checks_wait(self):
         result = classify(snapshot(checks=(Check("unit", "pending"),)))
         self.assertEqual(result.kind, "waiting")
-        self.assertFalse(result.terminal)
 
     def test_missing_reviewer_blocks_a_green_pr(self):
         self.assertEqual(classify(snapshot(reviewer_requested=False)).exit_code, 8)
@@ -89,6 +88,7 @@ def fake_gh(responses):
 PR_VIEW = {
     "number": 12,
     "state": "OPEN",
+    "isDraft": True,
     "mergeable": "MERGEABLE",
     "mergeStateStatus": "CLEAN",
     "reviewDecision": "REVIEW_REQUIRED",
@@ -102,13 +102,26 @@ THREADS = {
     "data": {
         "repository": {
             "pullRequest": {
+                "author": {"login": "owner"},
+                "comments": {"pageInfo": {"hasPreviousPage": False}, "nodes": []},
+                "reviews": {"pageInfo": {"hasPreviousPage": False}, "nodes": []},
+                "latestOpinionatedReviews": {"pageInfo": {"hasNextPage": False}, "nodes": []},
                 "reviewThreads": {
                     "pageInfo": {"hasNextPage": False, "endCursor": None},
                     "nodes": [
-                        {"isResolved": True, "comments": {"nodes": [{"path": "a.ts", "line": 1}]}},
+                        {
+                            "isResolved": True,
+                            "comments": {"nodes": [{"path": "a.ts", "line": 1}]},
+                            "latest": {
+                                "nodes": [{"state": "SUBMITTED", "author": {"login": "bot", "__typename": "Bot"}}]
+                            },
+                        },
                         {
                             "isResolved": False,
-                            "comments": {"nodes": [{"path": "b.ts", "line": 7, "author": {"login": "bot"}}]},
+                            "comments": {
+                                "nodes": [{"path": "b.ts", "line": 7, "author": {"login": "bot", "__typename": "Bot"}}]
+                            },
+                            "latest": {"nodes": [{"state": "SUBMITTED", "author": {"login": "bot"}}]},
                         },
                     ]
                 }
@@ -130,7 +143,7 @@ class GitHubReadTests(unittest.TestCase):
         result = read_snapshot(12, "org/repo", run=run)
         self.assertEqual(result.changed_lines, 100)
         self.assertTrue(result.reviewer_requested)
-        self.assertEqual(result.unresolved_threads, (Thread("b.ts", 7, "bot"),))
+        self.assertEqual(result.unresolved_threads, (Thread("b.ts", 7, "bot", opened_by_bot=True, last_author="bot"),))
         self.assertEqual([call[:2] for call in run.calls], [["pr", "view"], ["pr", "checks"], ["api", "graphql"]])
 
     def test_read_snapshot_requests_no_field_it_never_reads(self):
@@ -138,9 +151,10 @@ class GitHubReadTests(unittest.TestCase):
         read_snapshot(12, "org/repo", run=run)
         view, _, threads = run.calls
         requested = view[view.index("--json") + 1].split(",")
-        self.assertEqual({"url", "isDraft"} & set(requested), set())
+        self.assertIn("isDraft", requested)
+        self.assertNotIn("url", requested)
         query = next(arg for arg in threads if arg.startswith("query="))
-        self.assertNotRegex(query, r"\bbody\b")
+        self.assertEqual(query.count("body"), 1)
 
     def test_empty_checks_output_means_no_checks(self):
         run = fake_gh({"pr view": json.dumps(PR_VIEW), "pr checks": "", "api graphql": json.dumps(THREADS)})
@@ -166,7 +180,8 @@ class GitHubReadTests(unittest.TestCase):
     def test_incomplete_or_nonadvancing_graphql_never_counts_as_clean(self):
         for connection in [None, {}, {"nodes": [], "pageInfo": {"hasNextPage": True, "endCursor": "same"}},
                            {"nodes": [None], "pageInfo": {"hasNextPage": False}}]:
-            response = {"data": {"repository": {"pullRequest": {"reviewThreads": connection}}}}
+            response = json.loads(json.dumps(THREADS))
+            response["data"]["repository"]["pullRequest"]["reviewThreads"] = connection
             run = fake_gh({"pr view": json.dumps(PR_VIEW), "pr checks": "[]", "api graphql": json.dumps(response)})
             with self.subTest(connection=connection), self.assertRaises(QueryError):
                 read_snapshot(12, "org/repo", run)

@@ -1,6 +1,6 @@
 ---
 name: vistack
-description: "Standing entry point for engineering work. Canonical name: vistack. Aliases: run, orchestrator, coordinator. All names route each request to exactly one playbook, preserve its steps verbatim, dispatch owned slices, and drive unattended work to evidence-backed merge-ready draft PRs. Sticky until the user says new task."
+description: "Standing entry point for engineering work. Canonical name: vistack. Aliases: run, orchestrator, coordinator. All names route each request to exactly one playbook, preserve its steps verbatim, dispatch owned slices, and drive unattended work to evidence-backed PRs that are ready to merge. Sticky until the user says new task."
 ---
 
 # viStack
@@ -27,6 +27,7 @@ on the first turn when applicable. Resume the same step afterward, or return to 
 | Operator's own activity, PR stats, performance or contribution report | `skills/user-performance/SKILL.md` |
 | `/vistack:review-watch` on, off, status, pass or loop wake | `skills/review-watch/SKILL.md` with that argument |
 | Correction to how an agent works | Per-correction pass in `skills/improve/SKILL.md` |
+| "PR merged", or a pass that finds a run's PR merged | After the human merges, in `skills/pr-to-merge/SKILL.md` |
 | Other coding agent's opinion | `skills/coordinate/references/peer-consultation.md` |
 
 On `stop` or `pause`, run `pause-safely`. For a second unrelated request, finish or pause
@@ -73,10 +74,10 @@ Its answer is advisory; the table below decides, and a failed call changes nothi
 | `crash-hunt` | The real app should be sent random and malformed HTTP requests until it crashes, and one new crash fixed. |
 | `prototype` | A quick experiment can settle an empirical or design question. |
 | `blocker` | An open unit is stuck on one identified obstacle. |
-| `pr-stack` | A finished branch needs one PR or a parent-to-child chain. |
+| `pr-stack` | A finished branch or an open PR of the operator's needs to reach ready to merge, as one PR or a parent-to-child chain. |
 | `qa-verification` | A PR needs behavioral evidence from its own live environment. |
 | `autopilot-stack` | A groomed ticket should run unattended and stop at a reviewed stack. |
-| `autopilot-full` | Independent PRs should run in parallel to merge-ready drafts. |
+| `autopilot-full` | Independent PRs should run in parallel until each is ready to merge. |
 | `overnight` | The user is stepping away and names a finish predicate and escape hatch. |
 | `multi-phase-plan` | Work is large, cross-cutting, or has no existing route. |
 | `session-pickup` | A prior run must be reconstructed from state, a ledger, or a branch. |
@@ -108,7 +109,8 @@ stop at FENCE 2. Do not start an unattended run on "works", "fixed", or "better"
 
 An overnight handoff also records:
 
-- the exact permissions granted, such as committing and pushing slice branches;
+- the exact permissions granted, such as committing and pushing slice branches, with the Grant
+  in `skills/pr-to-merge/SKILL.md` and anything the user withdrew from it;
 - the exact permissions withheld, such as merging or production writes;
 - the escape hatch, such as a blocker dossier after the bounded loop;
 - the wake mechanism and the time or side-effect rule that identifies a stalled lane.
@@ -124,8 +126,8 @@ planner sets the code tier, or `tier-selection` (`skills/laya-decision/SKILL.md`
 ran. Every brief is standalone and written by the brief rule in `skills/coordinate/SKILL.md`.
 
 A change that crosses function boundaries or moves ownership gets `architect` before it is
-sliced; a risky finished change gets `interrogate` before done. `docs/guide/design.md` holds
-the ladder.
+sliced; a risky finished change gets `interrogate` on its draft, before QA.
+`docs/guide/design.md` holds the ladder.
 
 ## Step 5. Dispatch and drain
 
@@ -140,17 +142,23 @@ Apply `skills/autonomy-has-fences/SKILL.md`. Stop only for these cases.
 
 1. Exhausted or repeated blocker. Return the attempt dossier.
 2. Ambiguity affecting acceptance criteria or a public contract. Give readings and effects.
-3. Irreversible action, including data deletion. Name the action and target before proceeding.
-4. Missing, expired or about-to-be-tracked credentials. Name the path and withhold the value.
+3. Irreversible action, including data deletion and a production write. Name the action and
+   target before proceeding.
+4. Missing, expired or about-to-be-tracked credentials, or a new production key. Name the path
+   and withhold the value.
 
 Separate unrelated fixes into their own PR and return to the original predicate.
 
 ## Merge boundary
 
-viStack stops at merge-ready. Every PR stays a draft. A clean QA result and health check are
-not merge authority. Merging is FENCE 3 and belongs to the human. Approving a PR or
-requesting changes on it is a merge decision and belongs to the human too;
-`skills/review-pr/SKILL.md` posts comments only.
+A PR opens as a draft, goes ready for review only through the gates in
+`skills/pr-to-merge/SKILL.md`, and viStack stops at ready to merge. Clean QA, a passed health
+check, and a full set of approvals are not merge authority. Merging a PR is FENCE 3 and belongs
+to the human. Approving a PR or requesting changes on it is a merge decision and belongs to the
+human too; `skills/review-pr/SKILL.md` posts comments only.
+
+`maintenance`, `crash-hunt`, and `improve` PRs stay drafts. The agent picked the change, so the
+operator decides whether to mark it ready.
 
 ## Host adapter
 
@@ -173,18 +181,20 @@ A failed recommendation never blocks the run. The existing rule decides.
 
 ## Reuse existing skills
 
-viStack supplies routing, coordination, run state, the conflict matrix, and the ledger.
-Invoke the project's existing skills for ticket work, PR creation, review assignment, QA,
-and worktree cleanup instead of writing a second implementation. Comment pruning is
-viStack's own, `skills/pruning-comments/SKILL.md`, bound by path because another plugin may
-ship a skill with the same name.
+viStack supplies routing, coordination, run state, the conflict matrix, and the ledger. Invoke
+the project's existing skills for ticket work, PR creation, review assignment, QA, and worktree
+cleanup instead of writing a second implementation. What each may not do on the way to merge is
+in `skills/pr-to-merge/SKILL.md` (Project skills). Comment pruning is viStack's own,
+`skills/pruning-comments/SKILL.md`, bound by path because another plugin may ship a skill with
+the same name.
 
 ## Final report
 
-Report at phase boundaries only. State what changed, the evidence, what is next, and any
-open fence. For overnight or other long runs, include the decision-trail path, iterations,
-progress side effects, discarded attempts, final predicate state, and a short Attention
-section for anything the human should inspect first.
+Report at phase boundaries only. State what changed, the evidence, what is next, and any open
+fence. Name each PR as ready to merge, waiting on a named person and for what, held as a draft,
+or done with the one gate asked for. For overnight or other long runs, include the
+decision-trail path, iterations, progress side effects, discarded attempts, final predicate
+state, and a short Attention section for anything the human should inspect first.
 
 A run with more than one slice, and every unattended run, ends with a run report rendered by
 `skills/html-report/SKILL.md` at `<state-root>/reports/<slug>.html`. Publish it as a Claude

@@ -21,6 +21,10 @@ QA evidence, a reproduction video included, dispatches one.
 - **Shared resources serialize.** A shared QA tenant, login account, or mutable test event is
   a column in the conflict matrix (`skills/slice-plan/SKILL.md`); lanes that share one run
   in sequence. Posts to one PR serialize by the one-lane-per-PR rule.
+- **A claimable shared environment.** Claim it through the repository's procedure. Hold one at
+  a time per operator, take only a free one, never one someone else holds, and release it when
+  QA passes, because other people queue for it. With none free the lane waits at the
+  external-state interval (`skills/coordinate/SKILL.md`, Monitor) while CI and comments go on.
 - **Ordering.** `health-check` and the advisor `done` checkpoint wait for the lane's
   completion, because both read its results table.
 - **Writes.** The lane appends its `qa-scenario` rows single-line with `printf >>`

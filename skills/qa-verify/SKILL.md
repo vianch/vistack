@@ -72,20 +72,24 @@ values. This is FENCE 4.
    repository's Playwright package>`, and `doctor` runs from the evidence directory with it.
    Write `no video: <reason>` in the video's place only when the scenario's `.webm` is
    missing, empty, or failed; a skipped MP4 or GIF leaves the `.webm` as the video.
-5. Record the scenario, assertion point, steps, expected result, actual result, pass or
-   fail, screenshot, video reference, and diff hunk.
+5. Record the scenario, assertion point, tested head, steps, expected result, actual result,
+   pass or fail, screenshot, video reference, and diff hunk.
 6. Record a pass only when the screenshot exists and shows the claimed state. A missing,
    unreadable, stale, or secret-bearing artifact is a fail.
-7. Post the results table through the project PR skill. Check `gh --version` and confirm
-   `gh pr comment --help` lists `--attach`, following [GitHub attachments](../../docs/guide/github-attachments.md).
-   Attach every approved screenshot and scenario video with one `--attach` flag per file
-   and reference the same local path in the matching evidence cell so `gh` replaces it with
-   a hosted file.
-   Keep existing screenshot embeds; use native attachments for new uploads. Ask the user
-   for images only when the running interface cannot be reached.
-8. Re-read the posted PR comment and verify that it contains one row per assertion point,
-   every row has an embedded screenshot and a video reference or its `no video:` reason, and the
-   reported PR head matches the tested head.
+7. Keep one QA comment per PR. Its first line is `## QA results`, and it names the tested head
+   above the table. The first lane posts it through the project PR skill. A later lane finds it
+   by author and title (`skills/session-ledger/SKILL.md`, Upsert mechanics) and edits it in
+   place, so nobody reads a stale table. When the edit cannot upload, post the whole new table
+   as a new comment, then cut the old one down to a line that links to it and drops the title,
+   so one current table remains. Check `gh --version` and confirm `gh pr comment --help` lists
+   `--attach`, following [GitHub attachments](../../docs/guide/github-attachments.md). Attach
+   every approved screenshot and scenario video with one `--attach` flag per file and reference
+   the same local path in the matching evidence cell so `gh` replaces it with a hosted file.
+   Keep existing screenshot embeds; use native attachments for new uploads. Ask the user for
+   images only when the running interface cannot be reached.
+8. Re-read the current QA comment and verify that it contains one row per assertion point,
+   every row has an embedded screenshot and a video reference or its `no video:` reason, and
+   the reported PR head matches the tested head.
 9. A failed assertion returns to its owning slice with the evidence attached. Do not fix
    product code from the verifier role. Triage a failing automated check through
    `skills/prove-it-works/SKILL.md` before routing it.
@@ -152,20 +156,23 @@ at run exit, pause, or fence.
 
 ## Results table
 
-| scenario | assertion point | steps | expected | actual | pass/fail | embedded screenshot | video | diff hunk |
-|---|---|---|---|---|---|---|---|---|
-| `<name>` | `<step>` | `<actions>` | `<predicate>` | `<observation>` | `pass` | `![<step>](<uploaded-image-url>)` | `<scenario>.mp4 @ 00:04-00:09` | `<file:line>` |
+| scenario | assertion point | head | steps | expected | actual | pass/fail | embedded screenshot | video | diff hunk |
+|---|---|---|---|---|---|---|---|---|---|
+| `<name>` | `<step>` | `<head7>` | `<actions>` | `<predicate>` | `<observation>` | `pass` | `![<step>](<uploaded-image-url>)` | `<scenario>.mp4 @ 00:04-00:09` | `<file:line>` |
+
+`head` is the commit the row was tested on. A partial rerun changes it only on the rows it ran.
 
 A video's `@ start-end` comes from the scenario's manifest. The video cell names the file
 `finish` picked in `attach.path`: the `.webm` when no `.mp4` was produced.
 
 ## Exit criteria
 
-Every required assertion point has a screenshot captured on the tested PR head, every row
-maps to a diff hunk, every screenshot is embedded in the posted PR results table, every
-browser scenario cites a video that passed `check` or its `no video:` reason, and the
-comment has been verified after posting. Any failure remains open and blocks merge-ready
-status.
+Every required assertion point has a screenshot captured on the head its row names. That is the
+PR head, or an older one only where After a late push in `skills/pr-to-merge/SKILL.md` lets the
+row stand. Every row maps to a diff hunk, every screenshot is embedded in the posted PR results
+table, every browser scenario cites a video that passed `check` or its `no video:` reason, and
+the comment has been verified after posting. Any failure remains open and keeps the QA gate of
+`skills/pr-to-merge/SKILL.md` closed.
 
 ## Gotchas
 

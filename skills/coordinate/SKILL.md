@@ -38,20 +38,68 @@ blocker and do not dispatch.
   events itself and records `monitor.mechanism` as `headless-session`.
 
 Read PRs once per pass with
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/watch-pr.py" --pr <n,…> --status-only`.
-Alternatively use one long-running watcher with `--interval <s> --timeout <s>` in place of
-`--status-only`. Its exit wakes the coordinator. Record it as the mechanism when the host
-lacks one. Never run two monitors or watchers. The watcher only reads GitHub.
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/watch-pr.py" --pr <n,…> --approval-check <name> --final-review-check <name> --status-only`.
+This form exits 0, or 7 when the read fails, so take each PR's own `exit_code` and `kind` from
+the output. The gate names come from the state file's `review_gates`. Leave a flag out only
+where its value is `null`, because without it an unmet review gate reads as failing CI. This
+form and the long-running one both take `--comments-seen <pr>=<time>,…`, one pair per PR from
+its `review.comments_seen_at` (`skills/coordinate/references/state-file.md`). For a PR without
+a pair the watcher only counts people's comments, so one is never reported as work and never
+ends a wait. On the first pass over an open PR, read every comment, handle or list it, and set
+the mark. The watcher only reads GitHub.
 
-| Exit | Meaning |
+The long-running watcher is the same command with `--interval <s> --timeout <s>` in place of
+`--status-only`. Its exit wakes the coordinator. Use it, and record it as the mechanism, when
+the host lacks a recurring monitor or when every PR left waits only on an approval. It goes on
+only while every PR is `waiting` or `awaiting-approval`, so pass it only those, and drop one
+that is merged, held, or `merge-ready`. Always pass `--timeout`, because a wait on a misnamed
+approval check may never end without one. Never run two monitors or watchers.
+
+| `exit_code` | Meaning |
 |---|---|
-| 0 | Merge-ready or merged in watch mode. In status-only mode read the verdict. |
-| 2 / 3 / 4 | Conflicts / unresolved review threads / failing checks |
-| 5 / 6 | Timeout / changes requested or closed |
-| 7 / 8 / 64 | Query failure / no reviewer / invalid arguments |
+| 0 | Nothing to repair. Read `kind`. |
+| 2 / 3 / 4 | Conflicts / unresolved review threads, or a person's comment after the PR's mark, a reply in a resolved thread included / failing checks |
+| 5 / 6 | Timeout / changes requested, closed, `BEHIND`, or `BLOCKED` |
+| 7 / 8 / 64 | Query failure / a ready PR with no reviewer requested, only when no approval check is named / invalid arguments |
 
-On pause or when every slice is merge-ready or fenced, stop the monitor, set
-`monitor.status` to `stopped`, record terminal state and follow Exit. Reclaim on pickup.
+| `kind`, read per PR, never only the combined one | Next, by the gates in `skills/pr-to-merge/SKILL.md` |
+|---|---|
+| `draft-clean` | The draft has nothing open. Check gate 4. |
+| `waiting` | Checks or the merge state are still computing, or the approval check is not reported yet. Read `details`. |
+| `awaiting-approval` | Only the approval is outstanding. When `details` says `no reviewer requested yet`, finish gate 4 first, unless the repository's approval check requests reviewers itself. Gate 6, then Waiting on a person. |
+| `final-review-due` | Only the final review is left: its check has not passed, is still running, or is not reported yet, because it may appear only when the review starts. If one runs, start no second one, and restart the watcher only when it ends. Otherwise gate 7. |
+| `merge-ready` | Read any `bot comment` in `details`, then gate 8. |
+| `merged` | After the human merges. |
+| `blocked` | Act on its `exit_code`. |
+| `timeout` | Read each PR's `kind` first. Start the watcher again only when every one is still `waiting` or `awaiting-approval`. |
+
+A person's thread whose last comment is the PR author's reply is reported as awaiting the
+reviewer and does not block. `details` names the commit each stale approval is on: record the
+oldest as `approved_head` and apply After a late push. A skipped gate check counts as passed.
+`bot comment: <login> <url>` never blocks and wakes nobody, so read those in each round too.
+The watcher also skips the PR author's comments, so while a PR's `comments_awaiting` is not
+empty, each pass reads this account's newer comments on it and takes off the URLs they answer.
+`comments before <time> were not read` means the list was cut: read those by hand, then move
+the PR's mark.
+
+`details` says `not found` for a gate name that matches no check. With a misspelled name the
+real check is read as CI, so the PR shows exit 4 when it fails and `waiting` while it is
+pending, and a misspelled approval name keeps it at `waiting` for good once it passes. So on
+`not found`, before triaging or waiting, compare the name with the PR's checks, and correct
+`review_gates` when one of them is clearly the gate. Only when none is, the check has not
+appeared yet, which for the final review is normal until gate 7 runs. When `final_review_head`
+is already this head, the name is wrong: correct it, and do not run the review again.
+
+On exit 6, `BEHIND` means the tier owner merges the base branch in first. `BLOCKED` means the
+host refuses the merge for a reason nothing else explains, such as conversations it requires
+resolved. The run never resolves a person's thread, so record `awaiting: answer` and wait on
+that person. When no thread explains it, a required check may not have registered yet: look
+again on the next pass, and only if it is still blocked record `awaiting: hold` and tell the
+operator. Requested changes keep exit 6 until that reviewer looks again, and their answer shows
+only in `details`. So on any `blocked` PR read `details` for comments and threads too.
+
+On pause, or when every slice is at an end under Exit, stop the monitor, set `monitor.status`
+to `stopped`, and record terminal state. Reclaim on pickup.
 
 ## Setup, once per run
 
@@ -69,11 +117,11 @@ On pause or when every slice is merge-ready or fenced, stop the monitor, set
 
 ## State file
 
-`<state-root>/<slug>.json` is the resume point. Update it on every transition. Its fields
-are additive to the existing schema, so pickup reads older runs. `phase` is one of
-`planned`, `dispatched`, `implementing`, `pr-open`, `qa`, `audit`, `merge-ready`, `blocked`,
-or `paused`. The full example, the `qa` lane fields, and the `monitor` fields are in
-`skills/coordinate/references/state-file.md`; read it at Setup.
+`<state-root>/<slug>.json` is the resume point. Update it on every transition. Its fields are
+additive to the existing schema, so pickup reads older runs. `phase` is one of `planned`,
+`dispatched`, `implementing`, `pr-open`, `qa`, `audit`, `merge-ready`, `blocked`, or `paused`.
+The full example, the `qa` lane fields, the `review` gate fields, and the `monitor` fields are
+in `skills/coordinate/references/state-file.md`; read it at Setup.
 
 ## Ledger
 
@@ -92,13 +140,14 @@ monitor restarts, reconciliation, verification and reports. Use the vocabulary i
 
 - For a requested second opinion or one that could change a disputed design or blocker,
   see `skills/coordinate/references/peer-consultation.md`. Ownership and checks stay fixed.
-- Assign one owner, worktree and branch per slice. Route even unnamed steps. Tier owners
-  handle code, tests and contracts. Use `unblocker` for blockers, `agent-designer` for agents,
-  `report-writer` for pages, `pr-author` for PR text, `qa-verifier` for QA evidence and
-  `crash-hunter` for crash evidence, known list and replays.
+- Assign one owner, worktree and branch per slice. Route even unnamed steps. Tier owners handle
+  code, tests and contracts. Use `unblocker` for blockers, `agent-designer` for agents,
+  `report-writer` for pages, `pr-author` for PR text and replies, `qa-verifier` for QA evidence
+  and `crash-hunter` for crash evidence, known list and replays.
 - Write only the state file, ledger, session record, lane `otp.txt` and
-  `<state-root>/maintenance/dropped.jsonl` (maintenance step 8). On Codex adopt the owning
-  role before other writes per the router's Host adapter.
+  `<state-root>/maintenance/dropped.jsonl` (maintenance step 8), and under
+  `skills/pr-to-merge/SKILL.md` start the final review and remove the run's own merged
+  worktree. On Codex adopt the owning role before other writes per the router's Host adapter.
 
 - Dispatch each slice to its tier's owner: mechanical work (repetitive edits, basic
   utilities, unit tests, a change that follows a named pattern) to `implementer`, complex
@@ -127,8 +176,8 @@ monitor restarts, reconciliation, verification and reports. Use the vocabulary i
   Recheck the governing rule on `hold`, `block` or `request-evidence`. A failed call never
   supplies evidence or blocks dispatch.
 
-- Run the advisor `plan` checkpoint before the first wave and the `done` checkpoint before
-  reporting merge-ready (`skills/advisor/SKILL.md`). Record `advisor-consulted` or
+- Run the advisor `plan` checkpoint before the first wave and the `done` checkpoint before a PR
+  goes ready for review (`skills/advisor/SKILL.md`). Record `advisor-consulted` or
   `advisor-unavailable`.
 - Before each wave, the worktree directory count must equal the in-flight slice count, or
   dispatch stops. A QA lane is not a slice and is not counted.
@@ -156,9 +205,9 @@ monitor restarts, reconciliation, verification and reports. Use the vocabulary i
   approach.
 - After serializing the same pair on the same file twice, re-cut via `slice-plan`.
 - A finished slice raises its PR immediately. Never batch.
-- Every PR is one concern, at most 500 changed lines excluding lockfiles and generated
-  files, assigned to the configured reviewers, and left as a draft.
-- No owner, coordinator, or monitor merges. Merging is FENCE 3.
+- Every PR opens as a draft with one concern and at most 500 changed lines excluding lockfiles
+  and generated files. Every step after that is `skills/pr-to-merge/SKILL.md`.
+- No owner, coordinator, or monitor merges a PR. Merging a PR is FENCE 3.
 
 ## QA lanes
 
@@ -185,10 +234,23 @@ outside the four fences.
 
 ## Exit
 
-Stop when every slice is merge-ready or a fence is reached. At exit, a pause, or a fence,
-delete every `auth.json` under `<state-root>/qa/<slug>/`; it is a session credential.
-When the router's Final report rule applies, render the run report
+Stop when every slice is at one of these ends.
+
+- `merge-ready`: it passed every gate in `skills/pr-to-merge/SKILL.md`.
+- `merge-ready` with the PR held as a draft, by the operator or by the router's Merge boundary:
+  its playbook's checks and the advisor `done` checkpoint passed. Report it as a held draft,
+  never as ready to merge.
+- The one gate the operator asked for is done (that skill, Grant). Its `phase` is `paused`,
+  because the rest needs their word.
+- Waiting on a person (that skill), only in a run its host cannot wake, such as a headless or
+  scheduled one. Any other run is not at an end: it waits as that section says and goes on when
+  the person acts.
+- Fenced.
+
+At exit, a pause, or a fence, and when only a person is left to act, release a held shared
+environment and delete every `auth.json` under `<state-root>/qa/<slug>/`; it is a session
+credential. When the router's Final report rule applies, render the run report
 (`skills/html-report/SKILL.md`) before the advisor `done` checkpoint and refresh it at exit.
-The coordinator records `report-rendered` with the page path, and `report-published` with
-the artifact URL once published. Report the PR set, evidence per PR, ledger path, run report
-path, monitor status, and open work. Leave every PR a draft. Never merge.
+The coordinator records `report-rendered` with the page path, and `report-published` with the
+artifact URL once published. Report the PR set, evidence per PR, ledger path, run report path,
+monitor status, and open work. Never merge.

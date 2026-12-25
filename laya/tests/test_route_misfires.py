@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import unittest
 
+from laya.draft import PolicyDraft
 from laya.engine import DecisionEngine
-from laya.routing import _NOT_A_TICKET, _TICKET_REFERENCE
-from laya.schema import PLAYBOOKS
-from laya.tests.support import finishes
+from laya.gates import safe_model_draft
+from laya.policy import evaluate
+from laya.routing import _NOT_A_TICKET, _TICKET_REFERENCE, candidate_playbooks
+from laya.schema import PLAYBOOKS, DecisionContext
+from laya.tests.support import Answering, engine_with, finishes
 
 
 RECORDED_UNATTENDED_ANALYSIS = (
@@ -154,6 +157,159 @@ class ImproveAndAuthoringTests(unittest.TestCase):
             result = route(request)
             self.assertEqual((result.action, result.fork), ("authoring-skill", "sharp"), request)
             self.assertGreaterEqual(result.confidence, 0.85, request)
+
+
+class OwnPullRequestShippingTests(unittest.TestCase):
+    def test_carrying_your_own_pr_to_merge_is_pr_stack(self):
+        for request in (
+            "take my PR to merge",
+            "can you get my pull request merge-ready",
+            "address the review comments on my PR",
+            "fix the review feedback on my PR and push",
+            "my PR is green, flip it to ready for review",
+            "get reviewers and approvals on my PR",
+            "push my pull request through review",
+        ):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("pr-stack", "sharp"), request)
+
+    def test_controlling_the_run_outranks_shipping_the_pr(self):
+        for request, expected in (
+            ("stop safely before you take my PR to merge", "pause-safely"),
+            ("pause the run, then get my PR ready to merge", "pause-safely"),
+            ("resume the run and take my PR to merge", "session-pickup"),
+            ("why did the run fail to get my PR ready to merge", "investigation"),
+        ):
+            self.assertEqual(route(request).action, expected, request)
+
+    def test_a_pr_that_only_modifies_the_subject_or_is_not_being_shipped_keeps_its_route(self):
+        for request in (
+            "get the PR list page to show merge status",
+            "get this pull request webhook to handle merge events",
+            "fix the reviewers dropdown on our PR form",
+            "mark the PR ready state in the database",
+            "review this PR from a teammate",
+            "get me a summary of the review comments on my PR",
+            "add a panel showing unresolved review comments on a PR",
+            "babysit my PRs until they merge",
+            "pause, don't take my PR to merge yet",
+        ):
+            self.assertNotEqual(route(request).action, "pr-stack", request)
+
+
+class NamedPullRequestWithoutARouteTests(unittest.TestCase):
+    def test_the_default_answer_is_split_and_offers_the_pull_request_routes(self):
+        for request in (
+            "have a look at my PR",
+            "sort out the pull request",
+            "PR 12 again",
+            "this pull request needs attention",
+        ):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("intake", "split"), request)
+            self.assertIn("names an existing pull request", result.rationale, request)
+            context = DecisionContext.from_dict({"task": {"request": request}}, decision_type="playbook-selection")
+            self.assertLessEqual({"intake", "pr-stack", "babysit", "qa-verification"}, set(candidate_playbooks(context)), request)
+
+    def test_a_request_with_no_pull_request_stays_a_sharp_intake(self):
+        for request in ("make the dashboard better", "we should have a PR checklist", 'rework the "my PR" heading'):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("intake", "sharp"), request)
+
+    def test_a_pr_link_does_not_hide_the_shipping_verb(self):
+        link = "https://github.com/acme/shop/pull/1234"
+        for request in (f"take my PR {link} to merge", f"get this PR {link} ready to merge", f"mark my PR {link} ready"):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("pr-stack", "sharp"), request)
+        self.assertNotEqual(route(f"have a look at my PR {link}").action, "pr-stack")
+
+    def test_a_pull_request_link_reads_as_the_pull_request(self):
+        link = "https://github.com/acme/shop/pull/1234"
+        for request in (
+            f"take my PR: {link} to merge",
+            f"my PR {link} is green, flip it to ready",
+            f"take {link} to merge",
+            f"take <{link}/files> to merge",
+        ):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("pr-stack", "sharp"), request)
+        for request in (f"review {link}", f"look at {link}"):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("intake", "split"), request)
+        held = route(f"don't take {link} to merge")
+        self.assertEqual((held.action, held.fork), ("pr-stack", "split"))
+        issue = route("take https://github.com/acme/shop/issues/12 to merge")
+        self.assertEqual((issue.action, issue.fork), ("intake", "sharp"))
+
+
+class HeldBackShippingTests(unittest.TestCase):
+    def test_a_refusal_or_a_condition_anywhere_leaves_the_pr_to_the_main_session(self):
+        for request in (
+            "you shouldn't mark my PR ready yet",
+            "we can't take this PR to merge until legal signs off",
+            "hold off, wait before you mark my PR ready",
+            "don't take my PR to merge yet",
+            "don\u2019t take my PR to merge",
+            "dont take my PR to merge",
+            "do not take my PR to merge",
+            "don't take my PR https://github.com/acme/shop/pull/1234 to merge",
+            "don't mark my PR ready",
+            "dont mark this PR ready for review",
+            "do not address the review comments on my PR",
+            "don't request reviewers on my PR",
+            "never mark my PR ready",
+            "don\u2019t push my PR through",
+            "my PR is green, don't flip it to ready",
+            "we cannot take this PR to merge",
+            "mark my PR ready, but not the other one",
+            "don't wait for me, mark my PR ready",
+        ):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("pr-stack", "split"), request)
+            context = DecisionContext.from_dict({"task": {"request": request}}, decision_type="playbook-selection")
+            self.assertIn("pr-stack", candidate_playbooks(context), request)
+
+    def test_words_that_only_look_like_a_refusal_do_not_count(self):
+        for request in (
+            "address the review comments on my PR",
+            "I want you to take my PR to merge",
+            "take my PR to merge, the notes are in the ticket",
+        ):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), ("pr-stack", "sharp"), request)
+
+    def test_the_rule_follows_the_winning_route_not_the_signal(self):
+        result = route("don't open a PR yet")
+        self.assertEqual((result.action, result.fork), ("pr-stack", "split"))
+        for request, expected in (
+            ("stop safely before you take my PR to merge", "pause-safely"),
+            ("I'm going to bed, take my PR to merge and don't stop", "overnight"),
+        ):
+            result = route(request)
+            self.assertEqual((result.action, result.fork), (expected, "sharp"), request)
+
+
+class HeldBackModelDraftTests(unittest.TestCase):
+    def decide(self, request):
+        model = Answering({"playbook": {"type": "choice", "choice": "pr-stack", "confidence": 0.99}})
+        context = {"decision_type": "playbook-selection", "task": {"request": request}}
+        return engine_with(model, consult="always").decide(context), model
+
+    def test_a_model_that_agrees_cannot_make_a_held_back_request_sharp(self):
+        for request in ("don't mark my PR ready", "don't take my PR to merge yet"):
+            result, model = self.decide(request)
+            self.assertEqual((model.calls, result.fork, result.backend), (1, "split", "deterministic-fallback"), request)
+            self.assertIn("refusal or a condition", result.fallback_reason, request)
+
+    def test_a_model_cannot_pick_pr_stack_for_a_held_back_request(self):
+        context = DecisionContext.from_dict({"task": {"request": "do not touch anything yet"}}, decision_type="playbook-selection")
+        draft = PolicyDraft("pr-stack", 0.99, "", (), (), (), (), {}, {})
+        self.assertIn("refusal or a condition", safe_model_draft(context, evaluate(context), draft, 0.65))
+
+    def test_the_same_draft_passes_without_a_refusal(self):
+        context = DecisionContext.from_dict({"task": {"request": "mark my PR ready"}}, decision_type="playbook-selection")
+        draft = PolicyDraft("pr-stack", 0.99, "", (), (), (), (), {}, {})
+        self.assertIsNone(safe_model_draft(context, evaluate(context), draft, 0.65))
 
 
 class BoundedTimeTests(unittest.TestCase):

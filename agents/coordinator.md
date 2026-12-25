@@ -30,4 +30,4 @@ analyst's impact map, slice list and conflict matrix. Resolve missing ownership 
 
 ## Exit criteria
 
-Every slice is merge-ready or a fence has been reached. Leave all PRs as drafts. Never merge.
+Every slice is at an end under Exit in `skills/coordinate/SKILL.md`. Never merge.

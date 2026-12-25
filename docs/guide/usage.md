@@ -43,8 +43,35 @@ If the blocker loop cannot resolve a problem, stop with the full attempt dossier
 ```
 
 That request matches `overnight`. The run checks the predicate, makes one evidence-backed
-change, verifies it, records one ledger row, and repeats. It stops at merge-ready drafts or
-one of the four fences.
+change, verifies it, records one ledger row, and repeats. It ends when its PRs are ready to
+merge, or at one of the four fences. A PR that waits on a named person keeps the run open
+until that person acts, unless the host cannot wake it
+(`skills/coordinate/SKILL.md`, Exit).
+
+## Take a PR to merge
+
+A run that ships a PR opens it as a draft, then carries it through QA, reviewers, comment
+rounds and approvals to ready to merge. For a branch or an open PR of your own, ask:
+
+```text
+/vistack:vistack take my PR <url> to merge
+/vistack:vistack address the review comments on my PR <url>
+```
+
+To take a PR to merge or mark it ready, a PR link works in place of "my PR". A request such as
+"address the review comments on <url>" is read by the main session first. A PR that is not
+yours is not carried; the run offers a review instead.
+
+A request to ship with a known refusal or condition, such as "not yet", "unless" or "until", is
+also read by the main session first, and no decision model can turn it into `pr-stack`. No word
+list catches every phrasing, so the surest way to hold a PR is `keep it a draft`.
+
+A request for one gate, such as the second, runs that gate and what it depends on, then
+reports. A comment round covers review threads, conversation comments and review summaries.
+`keep it a draft` and `ask before replying` limit what the run does under your
+account. After you merge, say "PR merged" to start the production check, the ticket and
+requester updates, and worktree cleanup. The permissions and gates are in
+[`pr-to-merge`](../../skills/pr-to-merge/SKILL.md).
 
 ## Bare-name aliases (Claude Code)
 
@@ -134,7 +161,9 @@ Once `/vistack:vistack` has run, the session is in viStack mode.
    other work continues. A pass needs a screenshot, and every browser scenario is also
    recorded as a video tied to its assertion points.
 7. A Haiku health check audits each diff against the acceptance criteria.
-8. It stops at merge-ready. **It never merges.**
+8. It carries each PR to ready to merge and stops there. **It never merges.** `maintenance`,
+   `crash-hunt` and `improve` PRs stay drafts. The first two get reviewers; an `improve`
+   draft requests nobody.
 
 Between phase boundaries it runs. No confirmations, no progress narration, no status
 questions — except at the four fences.
@@ -246,8 +275,10 @@ Control comes back to you in exactly these cases, and nowhere else:
 1. A blocker unresolved after the loop — arrives as a dossier, not a question.
 2. Ambiguity that changes acceptance criteria or a public contract.
 3. An irreversible action: force-push to a shared branch, history rewrite, shared-env
-   migration, secret rotation, production deploy, dependency major bump, merging anything.
-4. Credentials missing, expired, or about to be written to a tracked file.
+   migration, secret rotation, production deploy or write, dependency major bump, merging a PR.
+   Merging the base branch into the run's own PR branch is not one.
+4. Credentials missing, expired, or about to be written to a tracked file, or a production key
+   that would have to be created.
 
 ## Where a run's state lives
 

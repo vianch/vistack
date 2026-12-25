@@ -12,8 +12,8 @@
    property names, never secret values.
 2. Once the target is ready, dispatch a background `qa-verifier` lane for the PR head
    (`skills/coordinate/SKILL.md`, QA lanes). The lane derives the scenarios, logs in, captures
-   a screenshot at every assertion point and a video per browser scenario, and posts the
-   results table under `skills/qa-verify/SKILL.md`.
+   a screenshot at every assertion point and a video per browser scenario, and writes the
+   results table into the PR's one QA comment under `skills/qa-verify/SKILL.md`.
 3. Answer the lane's OTP message by the OTP rule in
    `skills/coordinate/references/qa-lanes.md`.
 4. Re-read the posted comment. Confirm the tested head SHA is the PR head, one row per

@@ -104,15 +104,16 @@ A change to an invariant is made in its home, then the pointers are checked.
 | Invariant | Home |
 |---|---|
 | Four fences | `skills/autonomy-has-fences/SKILL.md` |
-| Stop at merge-ready | router, Merge boundary |
+| Stop at ready to merge; which PRs stay drafts | router, Merge boundary |
+| Draft to ready to merge: grant, gates, comment rounds | `skills/pr-to-merge/SKILL.md` |
 | Advisor checkpoints | `skills/advisor/SKILL.md` |
 | Main session runs no owning role's work | `skills/coordinate/SKILL.md`, Dispatch rules |
-| 500 changed lines per PR | `skills/one-concern-per-pr/SKILL.md` |
+| 500 changed lines per PR, sized when it opens | `skills/one-concern-per-pr/SKILL.md` |
 | One worktree per slice; QA lanes own none | `skills/coordinate/SKILL.md`, QA lanes; `skills/slice-plan/SKILL.md` |
 | Host state roots, Codex lanes | `skills/vistack/references/host-adapters.md` |
 | Run report, long or unattended runs | router, Final report |
-| Repo-agnostic; per-repo inputs: base branch, reviewer team, verification target | this file |
-| Reuse `work-ticket`, `create-pr`, `stacking-prs`, `requesting-reviewers`, `address-ai-reviews`, `qa-verification`, `cleanup-worktrees`; comment pruning is viStack's own (`skills/pruning-comments/SKILL.md`) | this file (the names); router, Reuse existing skills (the rule) |
+| Repo-agnostic; per-repo inputs: base branch, reviewer team, verification target, approval check, final-review check, ticket board, QA credential file | this file; `docs/guide/project-setup.md` (when one is absent) |
+| Reuse `work-ticket`, `create-pr`, `stacking-prs`, `requesting-reviewers`, `address-ai-reviews`, `independent-review`, `qa-verification`, `cleanup-worktrees`; comment pruning is viStack's own (`skills/pruning-comments/SKILL.md`) | this file (the names); router, Reuse existing skills (the rule) |
 
 Naming a principle means naming **the decision it changed**; a bare citation is deleted.
 

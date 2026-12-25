@@ -10,6 +10,7 @@ import re
 from typing import Mapping
 
 from .draft import acceptance_criteria, observed_text, request_text
+from .pull_requests import HELD_BACK, NAMED_PULL_REQUEST, SHIP, SHIPPING, as_words
 from .schema import MAX_CHOICE_OPTIONS, PLAYBOOKS, DecisionContext
 
 
@@ -25,7 +26,7 @@ MULTI_ASK_CONFIDENCE = 0.6
 CLASS_SIGNALS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("design-implementation", ((r"figma", 2.0), (r"design implementation", 2.0), (r"visual parity", 2.0), (r"mock-?ups?", 1.0))),
     ("worktree-cleanup", ((r"(?:clean(?:\s?up)?|prune|stale|old|orphaned|remove|delete)\b.{0,30}\bworktrees?", 2.0), (r"worktrees?\b.{0,30}\b(?:clean(?:\s?up)?|prune|stale)", 2.0))),
-    ("pr-stack", ((r"stack(?:ed)? prs?", 2.0), (r"gh stack", 2.0), (r"split (?:the |this |my )?(?:branch|pr|diff)", 2.0), (r"(?:open|raise|create) (?:a |the )?(?:draft )?(?:pr|pull request)", 1.5))),
+    ("pr-stack", ((r"stack(?:ed)? prs?", 2.0), (r"gh stack", 2.0), (r"split (?:the |this |my )?(?:branch|pr|diff)", 2.0), (r"(?:open|raise|create) (?:a |the )?(?:draft )?(?:pr|pull request)", 1.5), (SHIP, 1.4))),
     ("babysit", ((r"babysit", 2.0), (r"status of (?:the |my )?(?:\w+ )?(?:run|lanes?|prs?|pull requests?)", 2.0), (r"check on (?:the )?(?:run|lanes?|prs?)", 1.5), (r"monitor (?:the )?(?:run|lanes?|prs?)", 1.5))),
     ("session-pickup", ((r"session pickup", 2.0), (r"resume", 1.5), (r"pick (?:it |this |the run )?(?:back )?up", 1.5), (r"where (?:did )?we (?:leave|left) off", 1.5))),
     ("pause-safely", ((r"pause", 1.5), (r"stop safely", 2.0), (r"park (?:the |this )?(?:run|work|slice)", 1.5))),
@@ -98,6 +99,20 @@ def _groomed(context: DecisionContext) -> bool:
     return bool(_TICKET_REFERENCE.search(_NOT_A_TICKET.sub(" ", text)))
 
 
+def _own_words(context: DecisionContext) -> str:
+    return as_words(_unquoted(request_text(context)).lower())
+
+
+def _names_pull_request(context: DecisionContext) -> bool:
+    return bool(NAMED_PULL_REQUEST.search(_own_words(context)))
+
+
+def held_back(context: DecisionContext, playbook: str) -> bool:
+    """Whether ``playbook`` would ship a pull request against a refusal or a condition."""
+
+    return playbook == "pr-stack" and bool(HELD_BACK.search(request_text(context).lower()))
+
+
 def _runs_on_autopilot(context: DecisionContext) -> str | None:
     own = _unquoted(request_text(context)).lower()
     if _AUTOPILOT_MODE.search(own):
@@ -146,7 +161,7 @@ def score_classes(context: DecisionContext) -> Classification:
         for regex, weight in compiled:
             best = 0.0
             for text, source_weight in sources:
-                found = regex.search(text) if text else None
+                found = regex.search(as_words(text) if regex.pattern == SHIPPING.pattern else text) if text else None
                 if found:
                     best = max(best, weight * source_weight)
                     if source_weight == 1.0 and found.group() not in matched:
@@ -191,6 +206,9 @@ def select_playbook(context: DecisionContext) -> tuple[str, float, str]:
 def route(context: DecisionContext) -> tuple[str, float, str, Classification, str]:
     matched = _matched_route(context)
     playbook, confidence, _, classification, source = matched
+    if held_back(context, playbook):
+        rationale = "The request points at shipping a pull request but carries a refusal or a condition, so it is read first."
+        return playbook, min(confidence, MULTI_ASK_CONFIDENCE), rationale, classification, source
     asks = [name for name in classification.ranked() if classification.scores[name] >= MULTI_ASK_SCORE]
     if source != "signals" or len(asks) < MULTI_ASK_CLASSES:
         return matched
@@ -227,6 +245,9 @@ def _matched_route(context: DecisionContext) -> tuple[str, float, str, Classific
     if _CROSS_CUTTING.search(request):
         return "multi-phase-plan", 0.78, "The request describes cross-cutting work without a narrower route.", classification, "signals"
     if not acceptance_criteria(context):
+        if _names_pull_request(context):
+            rationale = "The request names an existing pull request but no route, so what to do with it is open."
+            return "intake", 0.6, rationale, classification, "default"
         return "intake", 0.78, "The request matches no route and has no acceptance criteria yet.", classification, "default"
     return "feature", 0.62, "The request has acceptance criteria but no stronger route signal.", classification, "default"
 
@@ -269,5 +290,8 @@ def candidate_playbooks(context: DecisionContext) -> tuple[str, ...]:
         # The runner-up classes carry real signal from the request; the family adds the
         # routes a human most often corrects toward.
         ranked = [item for item in score_classes(context).ranked()[:3] if item in PLAYBOOKS]
-        candidates = [selected, *ranked, *family.get(selected, (selected, "intake", "investigation", "multi-phase-plan"))]
+        routes = family.get(selected, (selected, "intake", "investigation", "multi-phase-plan"))
+        if selected == "intake" and _names_pull_request(context):
+            routes = ("intake", "pr-stack", "babysit", "qa-verification")
+        candidates = [selected, *ranked, *routes]
     return tuple(dict.fromkeys(item for item in candidates if item in PLAYBOOKS))[: MAX_CHOICE_OPTIONS - 1]

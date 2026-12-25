@@ -30,5 +30,7 @@ mid-run correction runs the skill's per-correction pass from router Step 0, not 
    no behavior.
 10. Run the advisor `done` checkpoint on the classes, levels, and proofs
     (`skills/advisor/SKILL.md`). Apply or rebut each point with evidence.
-11. Reply in the skill's Reply shape, ending with the went-well list. When commits are
-    allowed, open a draft PR per class through `pr-stack`.
+11. Reply in the skill's Reply shape, ending with the went-well list. When commits are allowed,
+    open a draft PR per class through `pr-stack` and stop at the draft, with no reviewer
+    requested and without the gates in `skills/pr-to-merge/SKILL.md`
+    (`skills/vistack/SKILL.md`, Merge boundary).

@@ -14,8 +14,9 @@ Unattended by default. Four places to stop. Both halves are the principle.
 2. **Ambiguity that changes acceptance criteria or a public contract.** Not "which name is
    nicer" — which behaviour is correct, or what a caller outside this repo can rely on.
 3. **An irreversible action:** force-push to a shared branch, history rewrite, shared-env
-   migration, secret rotation, production deploy, dependency major bump, merging anything.
-4. **Credentials** missing, expired, or about to be written to a tracked file.
+   migration, secret rotation, production deploy or write, dependency major bump, merging a PR.
+4. **Credentials** missing, expired, or about to be written to a tracked file, or a production
+   key that would have to be created.
 
 ## The other half
 
@@ -33,7 +34,8 @@ reversible failures, side fixes, and ordinary tool errors. Report at phase bound
   progress. A long-running lane with no side effect is stalled.
 - Retry with a new hypothesis, not the same command. Route a real dead end to `unblock`.
 - Keep the finish predicate fixed. A plateau changes the approach, not the goal.
-- Stop all monitors and workers when the run reaches merge-ready or a fence.
+- Stop all monitors and workers when every slice is at an end (`skills/coordinate/SKILL.md`,
+  Exit).
 
 ## What it changes
 

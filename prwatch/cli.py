@@ -1,6 +1,6 @@
-"""Watch one PR or a PR set until it is merge-ready, blocked, merged, or the watch times out.
+"""Watch one PR or a PR set until the run has something to do, or the watch times out.
 
-Output is NDJSON: one line when the combined verdict changes, and a final `verdict` line. The
+Output is NDJSON: one line when any PR's verdict changes, and a final `verdict` line. The
 process exit code is the final verdict's exit code, so a host can wake on process exit.
 The watcher never writes to GitHub and never merges.
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict
+from datetime import datetime
 import json
 import sys
 import time
@@ -19,10 +20,13 @@ from .policy import (
     EXIT_QUERY_FAILURE,
     EXIT_TIMEOUT,
     EXIT_USAGE,
+    Gates,
     Snapshot,
     Verdict,
     classify,
     combine,
+    utc_time,
+    watch_ends,
 )
 
 
@@ -34,14 +38,29 @@ def backoff(interval: int, failures: int) -> int:
     return min(max(interval, 60) * 2 ** (failures - 1), BACKOFF_CAP_S)
 
 
+def _pr_number(value: str) -> int:
+    text = value.strip().lstrip("#")
+    if not text.isdigit():
+        raise argparse.ArgumentTypeError(f"not a PR number: {value!r}")
+    return int(text)
+
+
 def _pr_numbers(value: str) -> list[int]:
-    numbers = []
-    for part in value.split(","):
-        text = part.strip().lstrip("#")
-        if not text.isdigit():
-            raise argparse.ArgumentTypeError(f"not a PR number: {part!r}")
-        numbers.append(int(text))
-    return numbers
+    return [_pr_number(part) for part in value.split(",")]
+
+
+def _comment_marks(value: str) -> dict[int, datetime]:
+    marks: dict[int, datetime] = {}
+    for pair in value.split(","):
+        pr, _, time_text = pair.partition("=")
+        number = _pr_number(pr)
+        if number in marks:
+            raise argparse.ArgumentTypeError(f"PR {number} has two times")
+        try:
+            marks[number] = utc_time(time_text.strip()).replace(microsecond=0)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(f"not <pr>=<ISO-8601 UTC time>: {pair!r}") from exc
+    return marks
 
 
 class _Parser(argparse.ArgumentParser):
@@ -57,6 +76,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--interval", type=int, default=60, help="seconds between polls")
     parser.add_argument("--timeout", type=int, default=0, help="overall deadline in seconds; 0 disables it")
     parser.add_argument("--max-query-errors", type=int, default=5, help="consecutive query failures before exit 7")
+    parser.add_argument("--approval-check", help="exact name of the check that stays red until approvals are in")
+    parser.add_argument("--final-review-check", help="exact name of the check that wants the last independent review")
+    parser.add_argument(
+        "--comments-seen",
+        type=_comment_marks,
+        default={},
+        help="<pr>=<ISO-8601 UTC time>, comma-separated; a person's comment on that PR at or after its time blocks",
+    )
     parser.add_argument("--status-only", action="store_true", help="read once and print; exit 0, or 7 if the read fails")
     return parser
 
@@ -75,7 +102,12 @@ def main(
     clock: Callable[[], float] = time.monotonic,
     out: TextIO = sys.stdout,
 ) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    unwatched = sorted(set(args.comments_seen) - set(args.pr))
+    if unwatched:
+        parser.error(f"argument --comments-seen: not in --pr: {', '.join(map(str, unwatched))}")
+    gates = Gates(approval=args.approval_check, final_review=args.final_review_check)
     if read is None:
         try:
             repo = args.repo or resolve_repo()
@@ -88,11 +120,11 @@ def main(
 
     started = clock()
     failures = 0
-    last_seen: tuple[str, str] | None = None
+    last_seen: list[tuple[str, str]] = []
     verdicts: list[Verdict] = []
     while True:
         try:
-            verdicts = [classify(read(number)) for number in args.pr]
+            verdicts = [classify(read(number), gates, args.comments_seen.get(number)) for number in args.pr]
         except QueryError as exc:
             failures += 1
             out.write(json.dumps({"event": "query-error", "error": str(exc), "failures": failures}) + "\n")
@@ -105,10 +137,10 @@ def main(
             if args.status_only:
                 _emit(out, "verdict", overall, verdicts)
                 return 0
-            if overall.terminal:
+            if watch_ends(verdicts):
                 _emit(out, "verdict", overall, verdicts)
                 return overall.exit_code
-            seen = (overall.kind, overall.reason)
+            seen = [(item.kind, item.reason) for item in verdicts]
             if seen != last_seen:
                 _emit(out, "progress", overall, verdicts)
                 last_seen = seen
@@ -116,7 +148,7 @@ def main(
         if args.timeout:
             time_left = args.timeout - (clock() - started)
             if time_left <= 0:
-                timed_out = Verdict(0, "timeout", f"no terminal verdict within {args.timeout}s", EXIT_TIMEOUT)
+                timed_out = Verdict(0, "timeout", f"no final verdict within {args.timeout}s", EXIT_TIMEOUT)
                 _emit(out, "verdict", timed_out, verdicts)
                 return EXIT_TIMEOUT
             pause = min(pause, time_left)

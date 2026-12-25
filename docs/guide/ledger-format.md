@@ -41,7 +41,11 @@ Free text is allowed, but these carry meaning elsewhere in the plugin:
 | `dispatched` | `coordinator` | an agent is running on a slice; on Codex, the thread adopted the role, and `reason` names the role and tier, plus the model, effort, and `model-selection` decision id when the dispatch left its frontmatter default. A QA lane's `reason` reads `qa lane, background, head <sha7>` and its `evidence` is the lane's evidence directory |
 | `qa-superseded` | `coordinator` | a newer PR head cancelled a running QA lane; `evidence` is the new head SHA |
 | `serialized` | `coordinator` | a slice waited on another because they share a file |
-| `pr-opened` | `pr-author` | draft PR exists, linked, reviewers assigned |
+| `pr-opened` | `pr-author` | draft PR exists and is linked |
+| `marked-ready` | `pr-author` | the PR went from draft to ready for review and reviewers were requested, by the project's skill or by the repository's approval check; `reason` names the QA, CI, health-check, and advisor results it rests on, `evidence` is the PR link and the head SHA |
+| `review-round` | `coordinator` | one comment round ended in at most one push; `reason` is `round <n>: <a> fixed, <b> answered, <c> for the operator`, `evidence` is the pushed commit, or the thread and comment links when nothing was pushed |
+| `final-review` | `coordinator` | the project's required independent review ran on the final head; `reason` is `passed`, `blocked: <what>`, or `skipped: <why>`, `evidence` is the review link and the head SHA, and `result` is `ok`, `failed`, or `skipped` to match |
+| `after-merge` | `coordinator` | one step after the human merged; `reason` starts with `production`, `ticket`, `requester`, or `worktree`, `evidence` is the build and merge commit, the post, the draft, or the removed path, and `result` is `blocked` when production cannot be seen |
 | `monitor-pass` | `babysit` | recurring pass inspected every agent PR and run invariant |
 | `monitor-started` | `coordinator` | exactly one review monitor was started and verified for the current coordinator session |
 | `stack-split` | `stack-split` | a diff became a chain |
@@ -79,7 +83,7 @@ Free text is allowed, but these carry meaning elsewhere in the plugin:
 2026-09-02T14:25:03Z	planned	swap-account	serialized	shares components/index.ts with primitive; starts from its branch	slice-plan matrix cell A×B	ok
 2026-09-02T14:51:18Z	implementing	primitive	step-skipped	no Figma source for this slice, so step 4 of design-implementation does not apply	playbook step retained in task list	skipped
 2026-09-02T15:07:12Z	implementing	primitive	root-cause-fixed	value was destructured but never applied to the element	ProgressBar.tsx:34, bun test -> 12 passed	ok
-2026-09-02T15:19:55Z	pr-open	primitive	pr-opened	118 lines, one concern, reviewers assigned	https://github.com/ORG/REPO/pull/456	ok
+2026-09-02T15:19:55Z	pr-open	primitive	pr-opened	118 lines, one concern, draft	https://github.com/ORG/REPO/pull/456	ok
 2026-09-02T15:24:30Z	qa	primitive	dispatched	qa lane, background, head abc1234	.claude/state/qa/21510-progressbar/primitive/abc1234/	ok
 2026-09-02T16:04:02Z	blocked	swap-events	escalated	FENCE 1 — 3 consecutive attempts, identical evidence	unblock dossier in ledger rows 14-16	blocked
 ```
@@ -117,10 +121,11 @@ Written on **every** transition, in this order: state file → ledger row → st
 Any other order loses the run if the session dies between two of them.
 
 Keyed by slice. Per slice: `agent` · `model` · `session_id` · `worktree` · `branch` · `pr` ·
-`phase` · `blockers[]` · `retries`. Run-level: `slug` · `issue` · `playbook` ·
-`finish_condition` · `unchanged` · `base_branch` · `coordinator_session_id`. New optional
-run fields may include `mode`, `objective`, `permissions`, `escape_hatch`, `host`, and
-monitor progress timestamps. Pickup preserves unknown fields.
+`phase` · `blockers[]` · `retries`, and optionally `qa` and `review`. Run-level: `slug` ·
+`issue` · `playbook` · `finish_condition` · `unchanged` · `base_branch` ·
+`coordinator_session_id`. New optional run fields may include `mode`, `objective`,
+`permissions`, `escape_hatch`, `host`, `review_gates`, and monitor progress timestamps. Pickup
+preserves unknown fields.
 
 ## Schema changes
 

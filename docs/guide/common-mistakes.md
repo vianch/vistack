@@ -6,7 +6,7 @@ preference.
 ## Do not enumerate skills instead of stating a goal
 
 ❌ "Run `slice-plan`, then `coordinate`, then `qa-verify`."
-✅ "The Loader spinner is inconsistent across Portal. Done means one `Spinner` primitive with
+✅ "The Loader spinner is inconsistent across the app. Done means one `Spinner` primitive with
 the two Loader call sites using it, suite green. Keep every existing Loader consumer's
 visual output."
 
@@ -165,4 +165,29 @@ anything green or red.
 a diagram buried in a wall of text goes unread. Render it as one page through
 `skills/html-report/SKILL.md` and link it.
 
-**Merging.** viStack stops at merge-ready. Merging is FENCE 3 and it belongs to a human.
+**Treating an unmet approval check as failed CI.** A check that counts approvals can report
+`fail` while it waits for them. Name it in `review_gates` so it is not sent to CI triage
+([review gates](../../skills/pr-to-merge/SKILL.md#review-gates-are-not-ci)).
+
+**Misspelling the approval check's name.** The real check is then read as CI, so a `pending`
+one reads `waiting` and a failed one reads as failing checks (exit 4). Only `details` says
+`not found`. Read it before sending the failure to CI triage, and compare the name with the
+PR's checks (`skills/coordinate/SKILL.md`, Monitor).
+
+**Calling a PR ready to merge on an old approval.** The host can keep an approval across a
+later push. Read the commit it was given on; after a behaviour change, rerun the affected QA
+and ask the approver to look again
+([late pushes](../../skills/pr-to-merge/SKILL.md#after-a-late-push)).
+
+**Running the final review before the last push.** The push voids it, and the review is paid
+for twice.
+
+**Reading a held draft's `merge-ready` phase as ready to merge.** A PR held as a draft ends at
+the same phase. Report it as a held draft (`skills/coordinate/SKILL.md`, Exit).
+
+**Waiting on an answer with the long-running watcher.** A reply you owe leaves the thread
+unresolved, so the watcher exits at once. Poll at the reviewer interval instead
+([waiting on a person](../../skills/pr-to-merge/SKILL.md#waiting-on-a-person)).
+
+**Merging.** viStack stops at ready to merge. Merging a PR is FENCE 3 and it belongs to a
+human. Merging the base branch into the run's own PR branch is not fenced.

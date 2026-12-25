@@ -26,26 +26,20 @@ path to a cleaner shape exists, name it.
 6. **Types and boundaries.** Question unnecessary optionality, `unknown`, `any`, and casts.
    Prefer an explicit typed model over a loose object. A silent fallback that papers over an
    unclear invariant is a finding.
-7. **Canonical layer.** Feature logic leaking into shared paths, implementation detail
-   leaking through an API, or a bespoke one-off beside an existing utility. Name the module
-   the code belongs in.
+7. **Canonical layer.** Feature logic leaking into shared paths, or implementation detail
+   leaking through an API. Name the module the code belongs in.
 8. **Orchestration and atomicity.** Needless sequential steps where independent work could
    run in parallel, and updates that can leave half-written state. Do not chase
    micro-optimizations.
 
-## Order
+## Order and weight
 
 Report structural regressions and missed simplifications first, then spaghetti and branching,
 then types, boundaries, and file size, then smaller legibility points.
 
-## Presumptive blockers
-
-- Incidental complexity that a clear restructuring would remove.
-- A file pushed over 5,000 tokens or 1,000 lines.
-- Ad-hoc branching tangled into an existing flow, or feature checks scattered through shared
-  code.
-- A needless abstraction, wrapper, cast-heavy contract, or duplicated helper.
-- Logic in the wrong layer when its right home is clear.
+Structure does not block a PR on its own, so each of these is a `warning` or a `nit`. When the
+structure causes a defect you can trace, report the defect at its own severity and name the
+structure as the cause.
 
 ## Tone
 

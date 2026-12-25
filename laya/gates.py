@@ -5,6 +5,7 @@ from __future__ import annotations
 from .draft import PolicyDraft, irreversible, option_descriptions, request_text
 from .evidence import verification_sufficient
 from .model_selection import gate as model_gate
+from .routing import held_back
 from .schema import OPEN_ACTION_TYPES, DecisionContext, default_actions
 
 
@@ -32,6 +33,8 @@ def safe_model_draft(context: DecisionContext, baseline: PolicyDraft, model_draf
         return "deterministic size gate requires split above the changed-line limit"
     if context.decision_type == "intake-analysis" and model_draft.action == "ready-for-implementation" and baseline.action != "ready-for-implementation":
         return "deterministic intake gate rejected ready-for-implementation"
+    if context.decision_type == "playbook-selection" and held_back(context, model_draft.action):
+        return "the request carries a refusal or a condition, so no model may settle on shipping the pull request"
     if context.decision_type == "playbook-selection" and model_draft.action != baseline.action:
         # Current state (blocked, paused, at QA) and an explicit unattended handoff are
         # facts, not interpretations; a model may not route around them.

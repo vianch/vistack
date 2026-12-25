@@ -22,8 +22,11 @@ ledger and the repository record reality.
 6. Re-create only needed worktrees. Keep one worktree per in-flight slice and serialize all
    shared-file work.
 7. Reclaim exactly one monitor. Reset its last-pass time and record the new owner and wake
-   mechanism. Skip this only when every slice is merge-ready or fenced.
+   mechanism. Skip this only when every slice is at an end.
 8. Update state, ledger, and the session record in that order. In state, replace
    `coordinator_session_id` and each resumed slice's `session_id` with the new ids.
-9. Resume at the earliest unfinished phase under the playbook named in state. Do not redo a
-   verified unit unless reconciliation shows its evidence is invalid.
+9. Resume at the earliest unfinished phase under the playbook named in state, within its
+   recorded `permissions`; without any, PRs stay drafts
+   (`skills/coordinate/references/state-file.md`). An open PR resumes at the gate its `review`
+   field shows, after the late-push check, and a merged one after the merge
+   (`skills/pr-to-merge/SKILL.md`). Redo a verified unit only when its evidence is now invalid.

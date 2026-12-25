@@ -18,10 +18,12 @@ append the decision to the run ledger. Discard changes that did not help.
 
 Keep one monitor, woken as the Monitor section of `skills/coordinate/SKILL.md` describes.
 Reconcile its owner and the run state after restarts. A stale active flag does not keep work
-alive. Stop on the predicate, a real fence, or the explicit user stop.
+alive. Stop on the predicate, a real fence, or the explicit user stop. A PR waiting on a person
+does not stop a run its host can wake (`skills/pr-to-merge/SKILL.md`).
 
 The morning report is the run report at `<state-root>/reports/<slug>.html`, rendered
 through `skills/html-report/SKILL.md`.
 
-viStack leaves PRs as drafts and never merges. Merge, production deployment, data deletion,
-secret changes, and other irreversible actions remain human-owned fences.
+viStack carries PRs to ready to merge and never merges them. Merging a PR, production
+deployment or writes, data deletion, secret changes, and other irreversible actions remain
+human-owned fences.

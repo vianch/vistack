@@ -14,6 +14,9 @@ split; `stacking-prs` owns the `gh stack` mechanics.
   generated files, or
 - the diff carries more than one concern, at any size.
 
+This sizes a PR before it opens. An open PR that review fixes pushed past 500 lines stays whole
+(`skills/one-concern-per-pr/SKILL.md`).
+
 Measure it, do not estimate it:
 
 ```bash
@@ -46,9 +49,8 @@ because the commits happen to be there.
 - Each link is **≤500 lines** and **one concern**.
 - Every link opens as a **draft**, linked to the issue.
 - Each body states its position in the chain, with links to parent and children.
-- Reviewer team on every link (`requesting-reviewers`) — a child with no
-  reviewer has no path to merge.
-- **Never mark a child ready before its parent**, and never merge any of it. Merging is
+- **Never mark a child ready before its parent.** Each link goes ready and gets its reviewers
+  at the ready gate in `skills/pr-to-merge/SKILL.md`. Never merge any of it. Merging a PR is
   FENCE 3.
 
 ## Steps
@@ -59,6 +61,5 @@ because the commits happen to be there.
 4. Verify each link independently: it compiles, lint passes, tests pass.
 5. Build the chain with `stacking-prs`.
 6. Open each link with `create-pr` — draft, correct base, issue linked.
-7. Assign reviewers on every link.
-8. Record every PR link in the state file and the session record
+7. Record every PR link in the state file and the session record
    (`skills/session-ledger/SKILL.md`).

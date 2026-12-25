@@ -17,6 +17,10 @@ it advanced. The permission line lets reversible work continue without a confirm
 withheld action protects the merge boundary. The escape hatch prevents creative goal changes
 after a dead end.
 
+A run that ships a PR also marks it ready, requests reviewers and replies on review threads
+and PR comments under your account ([Grant](../../skills/pr-to-merge/SKILL.md#grant)). To hold
+that back, add `keep it a draft` or `ask before replying` to the handoff.
+
 ## What the loop does
 
 ```mermaid
@@ -57,8 +61,9 @@ first, then inspect the rows it names. Open the run report at
 `<state-root>/reports/<slug>.html` before anything else; it is the fast read, and the ledger
 stays the source of truth.
 
-The result is merge-ready draft PRs, not merged code. Merging, deployment, data deletion,
-secret changes, and other irreversible actions remain human-owned fences.
+The result is PRs that are ready to merge or waiting on a named person, not merged code. A
+held PR is still a draft. Merging, deployment, data deletion, secret changes, and other
+irreversible actions remain human-owned fences.
 
 ## Nightly routines
 

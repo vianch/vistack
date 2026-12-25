@@ -31,11 +31,13 @@ owner stays responsible for the design and reviews delegated implementation.
     scenario to a diff hunk.
 11. Run `health-check` independently once the QA lane completes, briefed by
     `skills/coordinate/references/health-check.md`. A finding returns to the owning slice only.
-12. Clear review automation comments through the project skill. Update state, ledger, and the
-    session record on every transition.
+12. Update state, ledger, and the session record on every transition.
 13. When the router's Final report rule applies, render the run report with
     `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor `done`
-    checkpoint on the PR set and its evidence before calling the run merge-ready
+    checkpoint on the PR set and its evidence before any PR goes ready for review
     (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does not apply.
-14. Stop when every slice is merge-ready. Report the PR set, evidence, and open work. Never
-    merge. Refresh the run report if one was rendered, and give its path or link.
+14. Carry each PR through the gates in `skills/pr-to-merge/SKILL.md`, parent first, until it is
+    at an end (`skills/coordinate/SKILL.md`, Exit), with each gate's head SHA in `review`.
+15. Stop when every slice is at an end (`skills/coordinate/SKILL.md`, Exit). Report the PR set,
+    evidence, and open work. Never merge. Refresh the run report if one was rendered, and give
+    its path or link.

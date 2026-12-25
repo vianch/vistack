@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "vistack",
-  "description": "Engineering workflows built from explicit playbooks, role contracts, evidence gates, and merge-ready draft pull requests.",
+  "description": "Engineering workflows built from explicit playbooks, role contracts, evidence gates, and pull requests carried to ready to merge.",
   "owner": {
     "name": "viStack Maintainers"
   },

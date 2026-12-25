@@ -13,10 +13,11 @@ claims, and leaves no half-written checkpoint.
    message. Record the commit and tree status.
 5. Push each branch when the run's permissions allow it, so the checkpoint survives machine
    loss. A missing credential is FENCE 4.
-6. Open a draft PR for a slice already at merge-ready. Do not create new work.
+6. Open a draft PR for a finished slice that has none. Do not create new work, mark a PR ready,
+   request a reviewer, or post a reply.
 7. Release shared QA or environment claims through the repository procedure.
-8. Write the final state with every phase, branch, SHA, PR, blocker, retry count, and resume
-   note. Append one `paused` ledger row per slice.
+8. Write the final state with every phase, branch, SHA, PR, `review` gate, blocker, retry
+   count, and resume note. Append one `paused` ledger row per slice.
 9. Update the session record or host-local equivalent.
 10. Report done work, paused work, blockers, the state path, the ledger path, the first
     action on resume, and the resume command `/vistack:vistack session-pickup <slug>` in this thread,

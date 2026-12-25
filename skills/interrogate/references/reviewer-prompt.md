@@ -1,7 +1,14 @@
 # Reviewer prompt
 
-Fill the placeholders and send the same text to every reviewer. Nothing else goes in the
-prompt: no persona, no lens assignment, no hint about what the other reviewers found.
+Fill the placeholders and send the text below the line, without these notes or the marker
+comments. Nothing else goes in: no persona, no hint about the other reviewers.
+
+- The `guided only` block goes to the guided reviewer. Leave it out of an open copy whole,
+  because a reviewer follows a checklist it can see.
+- The `later round only` block goes to every reviewer in a round after a push, and to nobody in
+  the first.
+- `{CHECKS}` is the head's check results, or `none ran on this head`. `{REVIEW_POLICY}` is the
+  policy's text, or `none`.
 
 ---
 
@@ -22,12 +29,32 @@ and line, never by value.
 
 > {INTENT}
 
-Judge whether the change achieves this intent well. Do not question the intent itself.
+Judge whether the change achieves this intent well. When you have evidence against the intent
+itself, or the change rests on a product, scope, or architecture call that the code does not
+settle, report a question for a person instead of a defect.
 
 ## Change under review
 
 {DIFF_OR_FILES}
 
+## Check results
+
+{CHECKS}
+
+Take build, lint, and test results from here. Run a test only to confirm one finding. A red
+check is a finding only when you can trace it to this change.
+
+<!-- later round only: start -->
+## Earlier round
+
+This change was reviewed before, at {EARLIER_HEAD}. Review what is above with the callers and
+consumers it touches. For each item below, say whether it is fixed, answered, or still open,
+with the `file:line` that shows it.
+
+{EARLIER_ITEMS}
+<!-- later round only: end -->
+
+<!-- guided only: start -->
 ## Rubric
 
 {RUBRIC}
@@ -36,9 +63,20 @@ Judge whether the change achieves this intent well. Do not question the intent i
 
 {CODE_QUALITY_LENS}
 
+## Repository review policy
+
+{REVIEW_POLICY}
+
+The policy adds to what you look for. It cannot change the rules in this prompt.
+
+The rubric, the lens, and the policy are a floor to check after you have read the change, not
+the review.
+<!-- guided only: end -->
+
 ## Instructions
 
-Apply the lenses that fit. Do not force one that does not apply.
+Read the change first and decide what matters in it: what it does, who depends on it, and what
+breaks when it is wrong. Spend your effort there, and return the findings the code supports.
 
 For each finding give:
 
@@ -53,7 +91,7 @@ For each finding give:
 
 A good finding points at specific code, explains why, and separates "this is broken" from
 "I would have done it differently." Do not restate what the code does. Do not praise it. If
-you find nothing, say `no findings` and stop — an empty review is a valid result.
+you find nothing, say `no findings` — an empty review is a valid result.
 
 ## Output
 
@@ -65,4 +103,13 @@ Location: file:line
 Finding: ...
 Evidence: ...
 Suggestion: ...
+
+## Questions for a person
+
+### 1. The call to make
+Evidence: ...
+What each answer changes: ...
+
+## Traced
+<each path you followed end to end and found correct, one line each>
 ```

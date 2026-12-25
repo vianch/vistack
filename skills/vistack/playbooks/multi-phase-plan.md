@@ -22,7 +22,7 @@ plan a fresh coordinator can execute. Do not implement while writing it.
 6. Build the conflict matrix. Shared files serialize. Disjoint units may run in parallel in
    separate worktrees. Re-cut a plan whose matrix is dense.
 7. Choose `autopilot-stack`, `autopilot-full`, or `overnight` as the execution playbook and
-   state who may merge. viStack's default is draft PRs and no merge.
+   name the person who merges. viStack stops each PR at ready to merge.
 8. Run the advisor `plan` checkpoint, including its blind-spot pass, on the plan sections
    and conflict matrix (`skills/advisor/SKILL.md`). Revise the plan, or record the evidence
    that rebuts each point.

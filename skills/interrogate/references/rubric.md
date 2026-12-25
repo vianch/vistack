@@ -21,6 +21,16 @@ Does the code do what the intent says?
 Trace a suspected bug to its call chain. "This could be null" is not a finding until a caller
 can make it null.
 
+## Money
+
+When the change handles an amount:
+
+- Trace its currency and unit from each function to the next against what the receiver
+  expects. Each function can look right by itself while one passes cents and the other reads
+  whole units.
+- Follow every reversal path (cancel, refund, revoke) of what the change awards or charges.
+- List every path you traced under `Traced`, even with no findings.
+
 ## Root cause or symptom
 
 Is the change fixing the problem or covering it (`fix-root-causes`)? Read the callers,
@@ -67,6 +77,13 @@ Does the result earn its complexity (`subtract-before-you-add`)?
   scaffolding.
 - A feature, option, or control that does not earn its place. A half-finished feature is
   worse than a missing one.
+- A capability the repository already has. Name the existing one the change duplicates.
+
+## User-facing change
+
+- Every flow handles its loading, empty, and error states, and has a way back.
+- Copy says what happened and what the person can do next.
+- Keyboard, focus, labels, and contrast work.
 
 ## Security
 

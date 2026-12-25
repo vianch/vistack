@@ -34,8 +34,9 @@ feature becomes a separate unit.
     session record.
 13. When the router's Final report rule applies, render the run report with
     `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor `done`
-    checkpoint on the PR set, pin, and equivalence evidence before calling the run
-    merge-ready (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does
-    not apply.
-14. Stop at merge-ready. Report the structure, pin, equivalence proof, and discarded work.
-    Refresh the run report if one was rendered, and give its path or link.
+    checkpoint on the PR set, pin, and equivalence evidence before any PR goes ready for review
+    (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does not apply.
+14. Carry each PR through the gates in `skills/pr-to-merge/SKILL.md`, parent first, until it is
+    at an end (`skills/coordinate/SKILL.md`, Exit), with each gate's head SHA in `review`.
+15. Report the structure, pin, equivalence proof, and discarded work. Refresh the run report if
+    one was rendered, and give its path or link.

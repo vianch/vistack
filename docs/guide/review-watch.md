@@ -29,7 +29,7 @@ review. You get a push notification only when something was posted or needs you.
 ## What it posts
 
 - **One COMMENT review per head commit** on each pull request that requests your review. A new
-  push gives a new head and a new review.
+  push gives a new head and a new review, which covers what changed since the last one posted.
 - **One reply per mention**, on the thread where you were tagged. A reply to a review comment
   goes to the top comment of that thread. A reply to a conversation comment or a review summary
   starts with a one-line quote of the comment it answers.
@@ -65,7 +65,9 @@ needs-you line for the review.
 
 When a review finds nothing worth saying, nothing is posted. The pull request is listed as
 "reviewed, nothing to flag, awaiting your approval", and your review request stays pending on
-GitHub until you act on it.
+GitHub until you act on it. When comments from an earlier review are still open, the pass
+report says "reviewed, nothing new" and how many. The Board and `status` do not know that
+count, so they list the pull request under the same "nothing to flag" text.
 
 ## What it skips
 
@@ -96,10 +98,15 @@ not answered.
    gives one, `on` refuses. Run `/vistack:review-watch on --realm <host/owner>` from a session
    whose repository is inside that realm.
 4. **Have Node 18 or later** on the path. The scripts have no other dependency.
-5. **Allow the pass's commands.** Each pass runs `gh api …`, `node …/skills/review-pr/scripts/post-review.mjs`,
-   and `node …/skills/review-watch/scripts/*.mjs` through Bash in your own session, so in a
-   permission mode that prompts for those commands every pass stops at a dialog. Allow those
-   commands, or use a mode that permits them, before switching the watch on.
+5. **Allow the pass's commands.** Each pass runs these through Bash in your own session:
+   - `gh api …`, `gh pr view …`, `gh pr diff …`, `gh pr checks …`, and `gh repo clone …`;
+   - `git -C …/repo` with `fetch`, `checkout`, and `rev-parse`, in the scratch clone;
+   - `node …/skills/review-pr/scripts/post-review.mjs` and `neutralize-checkout.mjs` beside it,
+     `node …/skills/review-watch/scripts/*.mjs`, and
+     `node …/skills/token-guard/scripts/token-guard.mjs check …`.
+
+   In a permission mode that prompts for those commands every pass stops at a dialog. Allow
+   those commands, or use a mode that permits them, before switching the watch on.
 
 ## Switch it on, off, or look at it
 

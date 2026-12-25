@@ -13,8 +13,9 @@ A PR is a question put to a reviewer. One question per PR.
   primitive" and "swap the call sites" are two concerns even when they are 40 lines
   together and the same person writes both.
 - **≤500 changed lines**, excluding lockfiles and generated files. Over that, `stack-split`
-  turns it into a parent→child chain via `stacking-prs`.
-- **Draft on open**, always. Ready-for-review is a separate, evidenced decision.
+  turns it into a parent→child chain via `stacking-prs`. The limit sizes a PR when it opens;
+  what review or QA finds later is fixed in that PR.
+- **Draft on open**, always. Going ready for review is a gate in `skills/pr-to-merge/SKILL.md`.
 - A drive-by fix noticed while implementing goes in its own slice, or in the ticket. Not in
   this diff.
 

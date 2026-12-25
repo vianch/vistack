@@ -28,14 +28,16 @@
     (`skills/pruning-comments/SKILL.md`).
 12. Open each slice as a draft PR with screenshots and deviations. Attach new screenshots
     directly with `gh --attach`, following
-    [GitHub attachments](../../../docs/guide/github-attachments.md), then assign reviewers.
+    [GitHub attachments](../../../docs/guide/github-attachments.md).
 13. Re-check the Figma nodes for changes since implementation, then dispatch interactive QA
     on the preview to a background `qa-verifier` lane. Once it completes, run `health-check`
     against the references, briefed by `skills/coordinate/references/health-check.md`.
 14. When the router's Final report rule applies, render the run report with
     `skills/html-report/SKILL.md` first so the checkpoint reviews it. Run the advisor `done`
-    checkpoint on every frame's parity evidence and the deviation list before calling the
-    run merge-ready (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it
-    does not apply.
-15. Update state, ledger, and session record. Stop at merge-ready and report every
-    deviation. Refresh the run report if one was rendered, and give its path or link.
+    checkpoint on every frame's parity evidence and the deviation list before any PR goes ready
+    for review (`skills/advisor/SKILL.md`). Resolve each gap it names or record why it does not
+    apply.
+15. Carry each PR through the gates in `skills/pr-to-merge/SKILL.md`, parent first, until it is
+    at an end (`skills/coordinate/SKILL.md`, Exit), with each gate's head SHA in `review`.
+16. Update state, ledger, and session record. Report where each PR stands and every deviation.
+    Refresh the run report if one was rendered, and give its path or link.

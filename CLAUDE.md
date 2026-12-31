@@ -22,7 +22,7 @@ $vistack:vistack <request>       # canonical Codex skill in a new thread
 $vistack:run|orchestrator|coordinator <request> # equivalent aliases
 ```
 
-`scripts/verify.sh` is the one verification command, locally and in CI:
+`scripts/verify.sh` is the one verification command, locally and in CI (`.github/workflows/verify.yml`):
 `scripts/check-playbooks.mjs` and its lints, Python and Node tests, the installed-copy check.
 `QA_VIDEO_PLAYWRIGHT`, a Playwright package path, turns on the otherwise skipped QA video tests.
 
@@ -160,3 +160,6 @@ a row per class it enforces; a row whose mistake can no longer happen is dropped
 | The deck applies only sharp forks | the apply-mode tests in `tests/fork-overview.test.ts` | reverting the fork check gives 2 failures |
 | The decision-type list has one source in the deck | `tests/decision-types.test.tsx` and `tests/fork-overview.test.ts` derive their lists from `TYPE_LABELS` | the 0.34.1 tree's 3 failing "12 types" tests |
 | git and gh are never run in a repository whose origin is outside the project realm | MISSING: the no-git hook was deleted 2026-10-05. Proposed fix, the operator's call: a native `permissions.deny` for `Bash(git:*)` and `Bash(gh:*)` | 2026-10-27, a `git reset -q` in a session opened in the installed copy; 2026-11-20, a lane's `git diff` blocked by the classifier |
+| viStack carries no merge command | `scripts/check-playbooks.mjs` fails one in code, and in Markdown unless its sentence forbids it | the playbook-step, script and sentence cases in `scripts/check-playbooks.test.mjs` |
+| Each agent names a model and effort (haiku and `coordinator` take no effort); a Read-only agent lists no edit tool | `scripts/check-playbooks.mjs` reads agent frontmatter | the Write, tools-line and effort cases in `scripts/check-playbooks.test.mjs` |
+| `AGENTS.md` is a byte copy of `CLAUDE.md` | `scripts/check-playbooks.mjs` compares them | the AGENTS.md case in `scripts/check-playbooks.test.mjs`; the drifted 0.42.0 copy |

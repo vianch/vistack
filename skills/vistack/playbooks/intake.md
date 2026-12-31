@@ -9,7 +9,13 @@ and `grooming` fork calls are in the Boundaries table in `skills/laya-decision/S
 1. Restate the observed behavior or requested change in one sentence. Preserve the user's
    scope and finish language.
 2. Classify it as bug, feature, refactor, design implementation, performance, investigation,
-   or unclear. If it is unclear, name the two readings.
+   or unclear. A clear request goes straight to step 3. If it is unclear, name the two
+   readings and, when a person can answer, ask one round about the problem in the format of
+   `skills/understanding/references/grill.md`: which reading, who has it, what done looks
+   like, and what must not change. Leave out what the request or the repository already
+   answers. The round closes with those answers, with no second round or separate
+   confirmation, and they feed step 3. With nobody to answer
+   (`skills/never-block-on-the-human/SKILL.md`), keep both readings and continue.
 3. State the finish predicate and unchanged behavior. If neither can be derived, stop at
    FENCE 2.
 4. Dispatch `groomer` to verify claims against the repository, derive acceptance criteria,

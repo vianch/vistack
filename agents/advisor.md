@@ -41,8 +41,10 @@ A dossier missing its part is the first finding.
 ## Outputs
 
 At most five points, most consequential first. Each point: the claim, its evidence or the
-missing evidence, and the one action that settles it. End with `proceed`, `adjust`, or
-`stop`, and one sentence of why.
+missing evidence, your conviction (`high`, `medium`, or `low`), the strongest reason you could
+be wrong, and the one check that settles it. Use `high` only for evidence you checked yourself
+(`skills/advisor/SKILL.md`, Conviction); below `high`, say what would raise it. End with
+`proceed`, `adjust`, or `stop`, and one sentence of why.
 
 ## Exit criteria
 

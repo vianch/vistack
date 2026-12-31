@@ -28,20 +28,32 @@ Which file, which tool, which tier, and retry or stop are forks, not checkpoints
 the decision layer (`skills/laya-decision/SKILL.md`) and, when split, to the main session.
 They never reach the advisor.
 
+## Conviction
+
+Every consultation, at any checkpoint, also asks this, word for word:
+
+> For each recommendation, state your conviction: `high`, `medium`, or `low`. High means you
+> checked the evidence yourself and would stake the whole run on it. Name the strongest reason
+> you could be wrong and the one check that would change your mind. If it is not high, say what
+> would make it high.
+
+A `high` with no `file:line`, command output, or artifact behind it counts as `medium`, because
+a model can be sure and wrong.
+
 ## How to consult
 
 Use `skills/prompt-enhancer/SKILL.md` when the checkpoint question or fallback dossier
 needs restructuring. Keep the original beside any rewritten text.
 
-1. **Claude Code with the advisor tool on.** Name the checkpoint and ask its question over
-   the enhanced request, with the original beside it. The advisor already reads the full
-   transcript, every tool call included. Do not paste it.
+1. **Claude Code with the advisor tool on.** Name the checkpoint and ask its question and
+   the conviction question over the enhanced request, with the original beside it. The
+   advisor already reads the full transcript, every tool call included. Do not paste it.
 2. **Advisor tool off** — `CLAUDE_CODE_DISABLE_ADVISOR_TOOL`, a non-Anthropic provider, a
-   rejected pairing. Dispatch the `advisor` agent with a dossier: the
-   checkpoint, the finish predicate, the plan or the error with its attempt log, the diff
-   summary, and the evidence paths. A `done` dossier also carries the run report path when
-   one exists. Keep every evidence path in the dossier. The agent sees only
-   the dossier, so a missing part is a blind spot.
+   rejected pairing. Dispatch the `advisor` agent with a dossier: the checkpoint, the
+   conviction question, the finish predicate, the plan or the error with its attempt log,
+   the diff summary, and the evidence paths. A `done` dossier also carries the run report
+   path when one exists. Keep every evidence path in the dossier. The agent sees only the
+   dossier, so a missing part is a blind spot.
 3. **Codex.** Mark the checkpoint `step-skipped` with the host reason; the enhancer pass
    before it is skipped in the same row. Adopting the advisor role in the same thread is not
    an independent review.
@@ -55,6 +67,8 @@ Setup is in `docs/guide/usage.md` (Advisor setup), with the variables that keep 
 
 - Act on each point, or rebut it with evidence: a failing command, a `file:line`, an
   artifact. Advice the evidence contradicts is surfaced, not followed.
+- When a `medium` or `low` point drives a step that is costly to undo, run its named check
+  before that step. High conviction never replaces evidence or a fence answer.
 - Advice that changes acceptance criteria or a public contract is FENCE 2. Advice to take an
   irreversible action is FENCE 3. The advisor cannot authorize either.
 - Consult once per checkpoint occurrence. A second `repeat` on the same error means the loop

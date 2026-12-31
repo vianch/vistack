@@ -57,13 +57,29 @@ async function checkContract(path, name) {
   const tokens = countTokens(Buffer.from(content));
   if (tokens > 5000) fail(path, `about ${tokens} tokens, move optional detail to references to stay within 5,000`);
   contracts.set(display(path), tokens);
+  return fields;
 }
 
 const skills = (await readdir(skillsRoot, { withFileTypes: true })).filter(entry => entry.isDirectory() && !entry.name.startsWith("."));
 for (const { name } of skills) await checkContract(join(skillsRoot, name, "SKILL.md"), name);
 const agentsRoot = join(repositoryRoot, "agents");
 const agents = (await readdir(agentsRoot)).filter(name => name.endsWith(".md"));
-for (const name of agents) await checkContract(join(agentsRoot, name), name.slice(0, -3));
+const editTools = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
+for (const file of agents) {
+  const path = join(agentsRoot, file);
+  const fields = await checkContract(path, file.slice(0, -3));
+  if (!fields) continue;
+  if (!fields.get("model")) fail(path, "frontmatter lacks model; add model: with the default this agent runs on");
+  // haiku takes no effort, and the coordinator's seat is the main session.
+  const effortless = fields.get("model") === "haiku" || fields.get("name") === "coordinator";
+  if (!fields.get("effort") && !effortless) fail(path, "frontmatter lacks effort; add effort: (only haiku agents and the coordinator take none)");
+  if (!fields.get("description")?.includes("Read-only")) continue;
+  const tools = fields.get("tools")?.split(/[\s,[\]"']+/).filter(Boolean) ?? [];
+  if (tools.length === 0) fail(path, `a Read-only agent with no tools gets every tool; add a tools: line without ${editTools.join(", ")}`);
+  for (const tool of editTools) {
+    if (tools.includes(tool)) fail(path, `a Read-only agent lists ${tool}; remove it from tools:`);
+  }
+}
 
 const playbooksDirectory = join(skillsRoot, "vistack", "playbooks");
 const playbookEntries = await readdir(playbooksDirectory, { withFileTypes: true });
@@ -116,9 +132,10 @@ for (const [reference, source] of pathReferences) {
 // on the offending line: `lint-ok: <rule>; <reason>; expires YYYY-MM-DD; approved-by <name>`.
 const lintRoots = ["agents", "commands", "docs", "integrations", "laya", "scripts", "skills"];
 const lintFiles = [join(repositoryRoot, "CLAUDE.md"), join(repositoryRoot, "README.md")];
+// laya/tests/ feeds the retired names to the code that rejects them; this file and its test list the patterns.
+const unlinted = ["laya/tests", "scripts/check-playbooks.mjs", "scripts/check-playbooks.test.mjs"];
 for (const root of lintRoots) {
-  // laya/tests/ feeds the retired names to the code that rejects them; this file lists them.
-  lintFiles.push(...await walkFiles(join(repositoryRoot, root), [".md", ".py", ".js", ".mjs"], ["laya/tests", "scripts/check-playbooks.mjs"]));
+  lintFiles.push(...await walkFiles(join(repositoryRoot, root), [".md", ".py", ".js", ".mjs"], unlinted));
 }
 const lintException = /lint-ok: ([a-z-]+); [^;]+; expires (\d{4}-\d{2}-\d{2}); approved-by \S+/;
 const excepted = (line, rule, path, number) => {
@@ -174,22 +191,7 @@ for (const path of lintFiles) {
   });
 
   // "from the plugin root" names where the script path resolves, never the working directory.
-  const units = [];
-  let paragraph = null;
-  lines.forEach((line, index) => {
-    const row = line.trimStart().startsWith("|");
-    if (row || line.trim() === "") {
-      if (paragraph) units.push(paragraph);
-      paragraph = null;
-      if (row) units.push({ number: index + 1, text: line, starts: [[0, index + 1]] });
-    } else if (paragraph) {
-      paragraph.starts.push([paragraph.text.length + 1, index + 1]);
-      paragraph.text += ` ${line.trim()}`;
-    } else {
-      paragraph = { number: index + 1, text: line.trim(), starts: [[0, index + 1]] };
-    }
-  });
-  if (paragraph) units.push(paragraph);
+  const units = unitsOf(lines);
   for (const { number, text } of units) {
     for (const sentence of text.split(/(?<=[.;!?])\s+/)) {
       if (/from the plugin root/i.test(sentence) && !/resolv/i.test(sentence) && !excepted(sentence, "plugin-root", path, number)) {
@@ -211,6 +213,38 @@ for (const path of lintFiles) {
     }
   }
 }
+
+// viStack stops at ready to merge: prose passes only when its sentence forbids the command, code never does.
+const mergeCommand = /\bgh["',[\s]+pr["',\s]+merge\b|\bgh["',[\s]+api\b[^`\n]*?\/merge\b|enablePullRequestAutoMerge|mergePullRequest/g;
+const sentenceBreak = /(?<=[.;!?])\s+/;
+const forbids = (text, offset) => {
+  const before = text.slice(0, offset).split(sentenceBreak).at(-1);
+  const sentence = before + text.slice(offset).split(sentenceBreak)[0];
+  return /\b(?:never|do not|don't|must not|may not|cannot)\b/i.test(before) || /\b(?:off[ -]limits|forbidden)\b/i.test(sentence);
+};
+const mergeFiles = new Set(lintFiles);
+for (const root of [...lintRoots, "prwatch", "hooks"]) {
+  for (const path of await walkFiles(join(repositoryRoot, root), [".md", ".py", ".js", ".mjs", ".ts", ".tsx"], unlinted)) mergeFiles.add(path);
+}
+for (const path of mergeFiles) {
+  const prose = path.endsWith(".md");
+  const lines = (await read(path)).split("\n");
+  const units = prose ? unitsOf(lines) : lines.map((text, index) => ({ text, starts: [[0, index + 1]] }));
+  for (const { text, starts } of units) {
+    for (const match of text.matchAll(mergeCommand)) {
+      if (prose && forbids(text, match.index)) continue;
+      const number = starts.findLast(([offset]) => offset <= match.index)[1];
+      if (excepted(lines[number - 1], "merge-command", path, number)) continue;
+      const fix = prose ? "remove it or forbid it in the same sentence" : "remove it";
+      fail(path, `line ${number}: \`${match[0]}\` merges a PR and viStack stops at ready to merge; ${fix} (skills/vistack/SKILL.md, Merge boundary)`);
+    }
+  }
+}
+
+// AGENTS.md is what Codex and OpenCode read, so a partial copy gives them different rules.
+const agentsGuide = join(repositoryRoot, "AGENTS.md");
+const guides = await Promise.all([agentsGuide, join(repositoryRoot, "CLAUDE.md")].map((path) => readFile(path).catch(() => null)));
+if (!guides[0] || !guides[1] || !guides[0].equals(guides[1])) fail(agentsGuide, "differs from CLAUDE.md; run `cp CLAUDE.md AGENTS.md`");
 
 // The engine's cc-plugin-sec-default routes these events past a user-tier plugin, so a hook on one
 // never runs and the engine reports it skipped every session (see the host facts in CLAUDE.md).
@@ -244,6 +278,27 @@ if (errors.length > 0) {
   if (process.argv.includes("--prompt-cost")) {
     for (const [path, tokens] of [...contracts].sort((a, b) => b[1] - a[1])) console.log(`${tokens}\t${path}`);
   }
+}
+
+// A table row is one unit; consecutive lines of prose join, keeping the line each offset starts on.
+function unitsOf(lines) {
+  const units = [];
+  let paragraph = null;
+  lines.forEach((line, index) => {
+    const row = line.trimStart().startsWith("|");
+    if (row || line.trim() === "") {
+      if (paragraph) units.push(paragraph);
+      paragraph = null;
+      if (row) units.push({ number: index + 1, text: line, starts: [[0, index + 1]] });
+    } else if (paragraph) {
+      paragraph.starts.push([paragraph.text.length + 1, index + 1]);
+      paragraph.text += ` ${line.trim()}`;
+    } else {
+      paragraph = { number: index + 1, text: line.trim(), starts: [[0, index + 1]] };
+    }
+  });
+  if (paragraph) units.push(paragraph);
+  return units;
 }
 
 async function exists(path) {

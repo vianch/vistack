@@ -9,7 +9,7 @@ whether to merge.
 [Install](#install) · [Try a request](#usage) · [How it works](#how-it-works) ·
 [Follow a run](#follow-a-run) · [Guides](#what-it-gives-you) · [Troubleshooting](#troubleshooting)
 
-**Version:** `0.42.0`
+**Version:** `0.43.0`
 
 ## Install
 
